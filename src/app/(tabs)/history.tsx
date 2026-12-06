@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -15,18 +16,22 @@ export default function HistoryScreen() {
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [isConfirmingClear, setIsConfirmingClear] = useState(false);
 
-  useEffect(() => {
-    // Ignore a load that finishes after leaving this screen.
-    let isCurrent = true;
-    loadHistory().then((entries) => {
-      if (!isCurrent) return;
-      setHistory(entries);
-      setHasLoaded(true);
-    });
-    return () => {
-      isCurrent = false;
-    };
-  }, []);
+  // Reload each time this tab is opened, so changes made elsewhere
+  // (like "Delete all data" on Settings) show up.
+  useFocusEffect(
+    useCallback(() => {
+      // Ignore a load that finishes after leaving this screen.
+      let isCurrent = true;
+      loadHistory().then((entries) => {
+        if (!isCurrent) return;
+        setHistory(entries);
+        setHasLoaded(true);
+      });
+      return () => {
+        isCurrent = false;
+      };
+    }, []),
+  );
 
   // "Yes" on the delete pop-up: remove one entry.
   function confirmDelete() {

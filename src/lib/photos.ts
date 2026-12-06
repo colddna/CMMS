@@ -57,6 +57,17 @@ export function deletePhoto(uri: string | undefined) {
   }
 }
 
+// Deletes every photo the app saved (used by "Delete all data").
+export function deleteAllPhotos() {
+  if (IS_WEB) return; // web photos live inside the equipment list
+  try {
+    const folder = photoFolder();
+    if (folder.exists) folder.delete();
+  } catch (error) {
+    console.warn("Couldn't delete the saved photos:", error);
+  }
+}
+
 async function toPhotoResult(
   result: ImagePicker.ImagePickerResult,
 ): Promise<PhotoResult> {

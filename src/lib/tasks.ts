@@ -62,3 +62,15 @@ export function removeTasks(equipmentId: string) {
   });
   return saveQueue;
 }
+
+// Forgets every piece of equipment's tasks (used by "Delete all data").
+export function clearAllTasks() {
+  saveQueue = saveQueue.then(async () => {
+    try {
+      await AsyncStorage.setItem(TASKS_STORAGE_KEY, JSON.stringify({}));
+    } catch (error) {
+      console.warn("Couldn't clear tasks:", error);
+    }
+  });
+  return saveQueue;
+}
