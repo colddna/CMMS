@@ -12,6 +12,8 @@ const SWIPE_THRESHOLD = 120;
 
 type TaskRowProps = {
   name: string;
+  // When it's needed ("Weekly", a date…), or "" if not set.
+  when: string;
   index: number;
   // Called after a long enough swipe; the screen asks "Delete?" first.
   onRequestDelete: (index: number) => void;
@@ -20,6 +22,7 @@ type TaskRowProps = {
 // One maintenance task card. Swipe it left or right to delete it.
 export default function TaskRow({
   name,
+  when,
   index,
   onRequestDelete,
 }: TaskRowProps) {
@@ -58,12 +61,13 @@ export default function TaskRow({
       <Animated.View
         style={[styles.card, slideStyle]}
         accessible
-        accessibilityLabel={name}
+        accessibilityLabel={when ? `${name}, ${when}` : name}
         accessibilityHint="Swipe left or right to delete"
         accessibilityActions={[{ name: "delete", label: "Delete" }]}
         onAccessibilityAction={handleAccessibilityAction}
       >
         <Text style={styles.name}>{name}</Text>
+        {when !== "" && <Text style={styles.when}>{when}</Text>}
       </Animated.View>
     </GestureDetector>
   );
@@ -81,5 +85,11 @@ const styles = StyleSheet.create({
   name: {
     fontSize: 16,
     color: "#F5F5F5",
+  },
+  when: {
+    marginTop: 4,
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#FCBA28",
   },
 });

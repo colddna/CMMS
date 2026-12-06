@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { EQUIPMENT, type Equipment } from "@/data/equipment";
+import { toTasks } from "@/lib/tasks";
 
 // The equipment list (after any deletions) is saved under this key.
 // Nothing saved yet means "first launch": use the demo equipment.
@@ -29,7 +30,10 @@ export async function loadEquipmentList(): Promise<Equipment[]> {
     const saved = await AsyncStorage.getItem(EQUIPMENT_STORAGE_KEY);
     if (saved !== null) {
       const parsed: unknown = JSON.parse(saved);
-      if (isEquipmentList(parsed)) return parsed;
+      // Older saves stored tasks as plain names; bring them up to date.
+      if (isEquipmentList(parsed)) {
+        return parsed.map((item) => ({ ...item, tasks: toTasks(item.tasks) }));
+      }
     }
   } catch (error) {
     console.warn("Couldn't load the equipment list:", error);

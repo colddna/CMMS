@@ -23,7 +23,7 @@ import EquipmentDetails, {
 import PhotoPrompt from "@/components/PhotoPrompt";
 import { deletePhoto } from "@/lib/photos";
 import TaskRow from "@/components/TaskRow";
-import type { Equipment } from "@/data/equipment";
+import type { Equipment, MaintenanceTask } from "@/data/equipment";
 import { loadEquipmentList, updateEquipment } from "@/lib/equipmentList";
 import { loadAllTasks, saveTasks } from "@/lib/tasks";
 
@@ -36,6 +36,9 @@ const PLACEHOLDER_IMAGE = require("@/assets/images/icon.png");
 // "/(tabs)/index", but navigating there shows that text in the browser's
 // address bar, so use the real address "/" instead.
 const HOME = "/" as Href;
+
+// Choices for "When is it needed?".
+const WHEN_CHOICES = ["Daily", "Weekly", "Monthly", "Yearly"];
 
 // Header bar for this screen: dark, with an amber back arrow.
 const HEADER_OPTIONS = {
@@ -50,7 +53,7 @@ export default function EquipmentDetailScreen() {
   const router = useRouter();
   // undefined while loading, null if no equipment has this id.
   const [item, setItem] = useState<Equipment | null | undefined>(undefined);
-  const [tasks, setTasks] = useState<string[]>([]);
+  const [tasks, setTasks] = useState<MaintenanceTask[]>([]);
   // Adding waits for the load, so a new task can't replace saved ones.
   const [hasLoaded, setHasLoaded] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
@@ -72,6 +75,7 @@ export default function EquipmentDetailScreen() {
     return () => subscription.remove();
   }, [isAdding]);
   const [newTask, setNewTask] = useState("");
+  const [newWhen, setNewWhen] = useState("");
   const [isPhotoPromptOpen, setIsPhotoPromptOpen] = useState(false);
   // The task a swipe asked to delete (its place in the list), or null.
   const [pendingDeleteIndex, setPendingDeleteIndex] = useState<number | null>(
@@ -127,15 +131,17 @@ export default function EquipmentDetailScreen() {
   function saveTask() {
     const name = newTask.trim();
     if (name === "" || !itemId) return;
-    const updated = [...tasks, name];
+    const updated = [...tasks, { name, when: newWhen.trim() }];
     setTasks(updated);
     saveTasks(itemId, updated);
     setNewTask("");
+    setNewWhen("");
     setIsAdding(false);
   }
 
   function cancelTask() {
     setNewTask("");
+    setNewWhen("");
     setIsAdding(false);
   }
 
@@ -248,6 +254,36 @@ export default function EquipmentDetailScreen() {
               returnKeyType="done"
               style={styles.input}
             />
+
+            <Text style={styles.whenLabel}>When is it needed?</Text>
+            <View style={styles.whenChoices} accessibilityRole="radiogroup">
+              {WHEN_CHOICES.map((choice) => {
+                const isSelected = newWhen === choice;
+                return (
+                  <Pressable
+                    key={choice}
+                    // Tap the selected one again to clear it.
+                    onPress={() => setNewWhen(isSelected ? "" : choice)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: isSelected }}
+                    style={({ pressed }) => [
+                      styles.whenChip,
+                      isSelected && styles.whenChipSelected,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.whenChipText,
+                        isSelected && styles.whenChipTextSelected,
+                      ]}
+                    >
+                      {choice}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
             <View style={styles.formButtons}>
               <Pressable
                 onPress={cancelTask}
@@ -278,8 +314,9 @@ export default function EquipmentDetailScreen() {
         <View style={styles.taskList}>
           {tasks.map((task, index) => (
             <TaskRow
-              key={`${index}-${task}`}
-              name={task}
+              key={`${index}-${task.name}`}
+              name={task.name}
+              when={task.when}
               index={index}
               onRequestDelete={setPendingDeleteIndex}
             />
@@ -329,7 +366,7 @@ export default function EquipmentDetailScreen() {
       {pendingDeleteIndex !== null && (
         <ConfirmDialog
           title="Delete this task?"
-          message={`"${tasks[pendingDeleteIndex]}" will be removed from ${item.title}.`}
+          message={`"${tasks[pendingDeleteIndex].name}" will be removed from ${item.title}.`}
           confirmLabel="Yes"
           cancelLabel="No"
           onConfirm={confirmDelete}
@@ -412,6 +449,38 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     borderWidth: 1,
     borderColor: "#3A3A3A",
+  },
+  whenLabel: {
+    marginTop: 2,
+    fontSize: 13,
+    fontWeight: "600",
+    letterSpacing: 0.5,
+    textTransform: "uppercase",
+    color: "#A3A3A3",
+  },
+  whenChoices: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  whenChip: {
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: "#3A3A3A",
+  },
+  whenChipSelected: {
+    backgroundColor: AMBER,
+    borderColor: AMBER,
+  },
+  whenChipText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#D4D4D4",
+  },
+  whenChipTextSelected: {
+    color: "#121212",
   },
   formButtons: {
     flexDirection: "row",

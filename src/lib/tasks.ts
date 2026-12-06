@@ -1,19 +1,44 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
+import type { MaintenanceTask } from "@/data/equipment";
+
 // All equipment tasks are saved together under one key, as
-// { "air-compressor": ["Drain tank", ...], "forklift": [...] }.
+// { "air-compressor": [{ name: "Drain tank", when: "Daily" }, ...], ... }.
 const TASKS_STORAGE_KEY = "equipmentTasks";
 
-export type SavedTasks = Record<string, string[]>;
+export type SavedTasks = Record<string, MaintenanceTask[]>;
 
-function isSavedTasks(value: unknown): value is SavedTasks {
+// Turns a saved task list into tasks with a name and a "when". Tasks
+// saved before "when" existed were plain names, so they get "".
+export function toTasks(value: unknown): MaintenanceTask[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((task): MaintenanceTask[] => {
+    if (typeof task === "string") return [{ name: task, when: "" }];
+    if (
+      typeof task === "object" &&
+      task !== null &&
+      typeof task.name === "string"
+    ) {
+      return [
+        {
+          name: task.name,
+          when: typeof task.when === "string" ? task.when : "",
+        },
+      ];
+    }
+    return [];
+  });
+}
+
+function toSavedTasks(value: unknown): SavedTasks | null {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return false;
+    return null;
   }
-  return Object.values(value).every(
-    (tasks) =>
-      Array.isArray(tasks) && tasks.every((task) => typeof task === "string"),
-  );
+  const result: SavedTasks = {};
+  for (const [id, tasks] of Object.entries(value)) {
+    result[id] = toTasks(tasks);
+  }
+  return result;
 }
 
 // Every saved task list. Equipment with nothing saved yet isn't in it,
@@ -23,7 +48,8 @@ export async function loadAllTasks(): Promise<SavedTasks> {
     const saved = await AsyncStorage.getItem(TASKS_STORAGE_KEY);
     if (saved !== null) {
       const parsed: unknown = JSON.parse(saved);
-      if (isSavedTasks(parsed)) return parsed;
+      const tasks = toSavedTasks(parsed);
+      if (tasks) return tasks;
     }
   } catch (error) {
     console.warn("Couldn't load saved tasks:", error);
@@ -36,7 +62,7 @@ export async function loadAllTasks(): Promise<SavedTasks> {
 let saveQueue: Promise<void> = Promise.resolve();
 
 // Saves one piece of equipment's task list, keeping everyone else's.
-export function saveTasks(equipmentId: string, tasks: string[]) {
+export function saveTasks(equipmentId: string, tasks: MaintenanceTask[]) {
   saveQueue = saveQueue.then(async () => {
     try {
       const all = await loadAllTasks();

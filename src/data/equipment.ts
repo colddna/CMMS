@@ -3,6 +3,13 @@
 
 export type EquipmentStatus = "Operational" | "Needs service" | "Down";
 
+// One maintenance task and when it's needed: "Daily", "Weekly",
+// "Monthly", "Yearly", a date, or "" if not set.
+export type MaintenanceTask = {
+  name: string;
+  when: string;
+};
+
 export type Equipment = {
   id: string;
   title: string;
@@ -11,7 +18,7 @@ export type Equipment = {
   serialNumber: string;
   location: string;
   status: EquipmentStatus;
-  tasks: string[];
+  tasks: MaintenanceTask[];
   // The equipment's photo, once one is taken or chosen.
   photoUri?: string;
 };
@@ -25,7 +32,10 @@ export const EQUIPMENT: Equipment[] = [
     serialNumber: "DEMO-03",
     location: "Welding shop",
     status: "Operational",
-    tasks: ["Drain tank", "Check oil level"],
+    tasks: [
+      { name: "Drain tank", when: "Daily" },
+      { name: "Check oil level", when: "Weekly" },
+    ],
   },
   {
     id: "forklift",
@@ -35,7 +45,7 @@ export const EQUIPMENT: Equipment[] = [
     serialNumber: "DEMO-01",
     location: "Warehouse",
     status: "Needs service",
-    tasks: ["Check tire pressure"],
+    tasks: [{ name: "Check tire pressure", when: "Weekly" }],
   },
   {
     id: "generator",
@@ -45,7 +55,7 @@ export const EQUIPMENT: Equipment[] = [
     serialNumber: "DEMO-02",
     location: "Yard",
     status: "Operational",
-    tasks: ["Load test"],
+    tasks: [{ name: "Load test", when: "Monthly" }],
   },
   {
     id: "hvac-unit",
@@ -55,7 +65,7 @@ export const EQUIPMENT: Equipment[] = [
     serialNumber: "DEMO-04",
     location: "Main office",
     status: "Down",
-    tasks: ["Replace filter"],
+    tasks: [{ name: "Replace filter", when: "Monthly" }],
   },
 ];
 
