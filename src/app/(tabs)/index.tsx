@@ -1,20 +1,75 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  FlatList,
+  Image,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { EQUIPMENT } from "@/data/equipment";
+import { EQUIPMENT, type Equipment } from "@/data/equipment";
 
 // Placeholder picture for every row until each has its own icon.
 const PLACEHOLDER_IMAGE = require("@/assets/images/icon.png");
 
+// "1 task due" / "3 tasks due"
+function tasksDueLabel(count: number) {
+  return `${count} ${count === 1 ? "task" : "tasks"} due`;
+}
+
 export default function HomeScreen() {
-  const [sections] = useState(EQUIPMENT);
+  const [equipment] = useState(EQUIPMENT);
   const router = useRouter();
 
   // Open the detail screen for one card.
   function openEquipment(id: string) {
     router.push({ pathname: "/equipment/[id]", params: { id } });
+  }
+
+  // One card. FlatList calls this for each entry as it scrolls into view.
+  function renderCard({ item }: { item: Equipment }) {
+    const nextTask = item.tasks[0] ?? "No tasks yet";
+
+    return (
+      // The card is a plain View: the card's Pressable and the > button
+      // sit side by side (a button can't go inside a button).
+      <View style={styles.card}>
+        <Pressable
+          onPress={() => openEquipment(item.id)}
+          accessibilityRole="button"
+          accessibilityLabel={`${item.title}. ${nextTask}. ${tasksDueLabel(item.tasks.length)}`}
+          style={({ pressed }) => [styles.cardMain, pressed && styles.pressed]}
+        >
+          <Image
+            source={PLACEHOLDER_IMAGE}
+            style={styles.cardImage}
+            accessibilityIgnoresInvertColors
+          />
+          <View style={styles.cardText}>
+            <Text style={styles.cardTitle}>{item.title}</Text>
+            <Text style={styles.cardTask}>{nextTask}</Text>
+            <Text style={styles.tasksDue}>
+              {tasksDueLabel(item.tasks.length)}
+            </Text>
+          </View>
+        </Pressable>
+        <Pressable
+          onPress={() => openEquipment(item.id)}
+          accessibilityRole="button"
+          accessibilityLabel={`Open ${item.title}`}
+          hitSlop={8}
+          style={({ pressed }) => [
+            styles.chevronButton,
+            pressed && styles.pressed,
+          ]}
+        >
+          <Text style={styles.chevron}>&gt;</Text>
+        </Pressable>
+      </View>
+    );
   }
 
   return (
@@ -25,50 +80,32 @@ export default function HomeScreen() {
         Keeping you on track and your equipment.
       </Text>
 
-      <View style={styles.list}>
-        {sections.map((section) => (
-          // The card is a plain View: the row's Pressable and the > button
-          // sit side by side (a button can't go inside a button).
-          <View key={section.id} style={styles.card}>
-            <Pressable
-              onPress={() => openEquipment(section.id)}
-              accessibilityRole="button"
-              style={({ pressed }) => [
-                styles.cardMain,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Image
-                source={PLACEHOLDER_IMAGE}
-                style={styles.cardImage}
-                accessibilityIgnoresInvertColors
-              />
-              <Text style={styles.cardTitle}>{section.title}</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => openEquipment(section.id)}
-              accessibilityRole="button"
-              accessibilityLabel={`Open ${section.title}`}
-              hitSlop={8}
-              style={({ pressed }) => [
-                styles.chevronButton,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={styles.chevron}>&gt;</Text>
-            </Pressable>
-          </View>
-        ))}
-
-        <Pressable
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}
-        >
-          <Text style={styles.addText}>+ Add equipment</Text>
-        </Pressable>
-      </View>
+      <FlatList
+        data={equipment}
+        keyExtractor={(item) => item.id}
+        renderItem={renderCard}
+        ItemSeparatorComponent={CardGap}
+        ListFooterComponent={
+          <Pressable
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.addButton,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={styles.addText}>+ Add equipment</Text>
+          </Pressable>
+        }
+        style={styles.list}
+        contentContainerStyle={styles.listContent}
+      />
     </SafeAreaView>
   );
+}
+
+// Space between cards.
+function CardGap() {
+  return <View style={styles.gap} />;
 }
 
 const styles = StyleSheet.create({
@@ -91,8 +128,14 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   list: {
+    flex: 1,
     marginTop: 28,
-    gap: 12,
+  },
+  listContent: {
+    paddingBottom: 24,
+  },
+  gap: {
+    height: 12,
   },
   card: {
     flexDirection: "row",
@@ -110,15 +153,29 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   cardImage: {
-    width: 40,
-    height: 40,
-    borderRadius: 8,
+    width: 48,
+    height: 48,
+    borderRadius: 10,
   },
-  cardTitle: {
+  cardText: {
     flex: 1,
     marginHorizontal: 14,
+  },
+  cardTitle: {
     fontSize: 17,
+    fontWeight: "600",
     color: "#F5F5F5",
+  },
+  cardTask: {
+    marginTop: 2,
+    fontSize: 14,
+    color: "#A3A3A3",
+  },
+  tasksDue: {
+    marginTop: 4,
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#FCBA28",
   },
   chevronButton: {
     paddingVertical: 6,
@@ -131,6 +188,7 @@ const styles = StyleSheet.create({
   },
   addButton: {
     alignItems: "center",
+    marginTop: 12,
     paddingVertical: 14,
     borderRadius: 12,
     backgroundColor: "#FCBA28",
