@@ -16,6 +16,11 @@ import { loadAllTasks } from "@/lib/tasks";
 // Placeholder picture for every row until each has its own icon.
 const PLACEHOLDER_IMAGE = require("@/assets/images/icon.png");
 
+// "1 maintenance task" / "4 maintenance tasks"
+function taskCountLabel(count: number) {
+  return `${count} maintenance ${count === 1 ? "task" : "tasks"}`;
+}
+
 // "1 task due" / "3 tasks due"
 function tasksDueLabel(count: number) {
   return `${count} ${count === 1 ? "task" : "tasks"} due`;
@@ -52,7 +57,10 @@ export default function HomeScreen() {
 
   // One card. FlatList calls this for each entry as it scrolls into view.
   function renderCard({ item }: { item: Equipment }) {
-    const nextTask = item.tasks[0] ?? "No tasks yet";
+    const taskCount = taskCountLabel(item.tasks.length);
+    // Placeholder: tasks have no due dates yet, so every task counts as
+    // due. This will use real due dates once they're connected.
+    const tasksDue = tasksDueLabel(item.tasks.length);
 
     return (
       // The card is a plain View: the card's Pressable and the > button
@@ -61,7 +69,7 @@ export default function HomeScreen() {
         <Pressable
           onPress={() => openEquipment(item.id)}
           accessibilityRole="button"
-          accessibilityLabel={`${item.title}. ${nextTask}. ${tasksDueLabel(item.tasks.length)}`}
+          accessibilityLabel={`${item.title}. ${taskCount}. ${tasksDue}`}
           style={({ pressed }) => [styles.cardMain, pressed && styles.pressed]}
         >
           <Image
@@ -71,10 +79,8 @@ export default function HomeScreen() {
           />
           <View style={styles.cardText}>
             <Text style={styles.cardTitle}>{item.title}</Text>
-            <Text style={styles.cardTask}>{nextTask}</Text>
-            <Text style={styles.tasksDue}>
-              {tasksDueLabel(item.tasks.length)}
-            </Text>
+            <Text style={styles.taskCount}>{taskCount}</Text>
+            <Text style={styles.tasksDue}>{tasksDue}</Text>
           </View>
         </Pressable>
         <Pressable
@@ -187,7 +193,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: "#F5F5F5",
   },
-  cardTask: {
+  taskCount: {
     marginTop: 2,
     fontSize: 14,
     color: "#A3A3A3",
