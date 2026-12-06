@@ -55,23 +55,6 @@ export default function HistoryScreen() {
   return (
     // No header above, so pad the top; the tab bar handles the bottom.
     <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
-      <View style={styles.topBar}>
-        <Pressable
-          onPress={() => setIsConfirmingClear(true)}
-          disabled={!canClear}
-          accessibilityRole="button"
-          accessibilityLabel="Clear all maintenance history"
-          accessibilityState={{ disabled: !canClear }}
-          style={({ pressed }) => [
-            styles.clearButton,
-            !canClear && styles.disabled,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={styles.clearText}>Clear all</Text>
-        </Pressable>
-      </View>
-
       <Text style={styles.title}>Maintenance History</Text>
 
       <FlatList
@@ -89,6 +72,25 @@ export default function HistoryScreen() {
         style={styles.list}
         contentContainerStyle={styles.listContent}
       />
+
+      {/* Outside the list, so it stays put at the bottom while the
+          cards scroll. */}
+      <View style={styles.bottomBar}>
+        <Pressable
+          onPress={() => setIsConfirmingClear(true)}
+          disabled={!canClear}
+          accessibilityRole="button"
+          accessibilityLabel="Clear all maintenance history"
+          accessibilityState={{ disabled: !canClear }}
+          style={({ pressed }) => [
+            styles.clearButton,
+            !canClear && styles.disabled,
+            pressed && styles.pressed,
+          ]}
+        >
+          <Text style={styles.clearText}>Clear all</Text>
+        </Pressable>
+      </View>
 
       {pendingEntry && (
         <ConfirmDialog
@@ -127,9 +129,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 12,
   },
-  topBar: {
+  bottomBar: {
     flexDirection: "row",
-    justifyContent: "flex-end",
+    justifyContent: "center",
+    marginTop: 12,
+    marginBottom: 12,
   },
   clearButton: {
     paddingVertical: 8,
@@ -143,7 +147,7 @@ const styles = StyleSheet.create({
     color: "#121212",
   },
   title: {
-    marginTop: 8,
+    marginTop: 12,
     fontSize: 34,
     fontWeight: "700",
     color: "#F5F5F5",
@@ -154,7 +158,7 @@ const styles = StyleSheet.create({
     marginTop: 28,
   },
   listContent: {
-    paddingBottom: 24,
+    paddingBottom: 12,
   },
   gap: {
     height: 12,
