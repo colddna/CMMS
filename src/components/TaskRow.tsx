@@ -20,14 +20,14 @@ type TaskRowProps = {
   // When it's needed ("Weekly", a date…), or "" if not set.
   when: string;
   index: number;
-  // Called on a tap; the screen asks "Mark as done?" first.
+  // Called on a long press; the screen asks "Mark as done?" first.
   onRequestDone: (index: number) => void;
   // Called after a long enough swipe; the screen asks "Delete?" first.
   onRequestDelete: (index: number) => void;
 };
 
-// One maintenance task card. Tap it to mark it done; swipe it left or
-// right to delete it.
+// One maintenance task card. Press and hold it to mark it done; swipe
+// it left or right to delete it.
 export default function TaskRow({
   name,
   when,
@@ -36,8 +36,8 @@ export default function TaskRow({
   onRequestDelete,
 }: TaskRowProps) {
   const translateX = useSharedValue(0);
-  // True once a swipe has started, so letting go doesn't also count as
-  // a tap.
+  // True once a swipe has started, so a slow swipe doesn't also count
+  // as a long press.
   const panned = useSharedValue(false);
 
   const swipe = usePanGesture({
@@ -71,25 +71,32 @@ export default function TaskRow({
     transform: [{ translateX: translateX.get() }],
   }));
 
-  function handlePress() {
+  function handleLongPress() {
     if (panned.get()) return;
     onRequestDone(index);
   }
 
-  // Screen readers can't swipe, so offer a Delete action instead.
+  // Screen readers can't swipe or long-press reliably: double-tap marks
+  // it done, and there's a Delete action.
   function handleAccessibilityAction(event: AccessibilityActionEvent) {
-    if (event.nativeEvent.actionName === "delete") onRequestDelete(index);
+    const action = event.nativeEvent.actionName;
+    if (action === "activate") onRequestDone(index);
+    if (action === "delete") onRequestDelete(index);
   }
 
   return (
     <GestureDetector gesture={swipe}>
       <Animated.View style={slideStyle}>
         <Pressable
-          onPress={handlePress}
+          onLongPress={handleLongPress}
+          delayLongPress={600}
           accessibilityRole="button"
           accessibilityLabel={when ? `${name}, ${when}` : name}
-          accessibilityHint="Tap to mark as done. Swipe left or right to delete"
-          accessibilityActions={[{ name: "delete", label: "Delete" }]}
+          accessibilityHint="Press and hold to mark as done. Swipe left or right to delete"
+          accessibilityActions={[
+            { name: "activate", label: "Mark as done" },
+            { name: "delete", label: "Delete" },
+          ]}
           onAccessibilityAction={handleAccessibilityAction}
           style={({ pressed }) => [styles.card, pressed && styles.pressed]}
         >
