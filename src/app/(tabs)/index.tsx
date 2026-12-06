@@ -120,7 +120,9 @@ export default function HomeScreen() {
             renderItem={renderCard}
             ItemSeparatorComponent={CardGap}
             ListEmptyComponent={
-              <Text style={styles.empty}>No equipment yet.</Text>
+              <Text style={styles.empty}>
+                Let&apos;s add your first piece of equipment.
+              </Text>
             }
             keyboardShouldPersistTaps="handled"
             style={styles.flatList}
