@@ -122,62 +122,62 @@ export default function HomeScreen() {
             ListEmptyComponent={
               <Text style={styles.empty}>No equipment yet.</Text>
             }
-            ListFooterComponent={
-              isAdding ? (
-                <View style={styles.addForm}>
-                  <TextInput
-                    value={newName}
-                    onChangeText={setNewName}
-                    onSubmitEditing={addEquipment}
-                    placeholder="Equipment name, e.g. Drill press"
-                    placeholderTextColor="#737373"
-                    accessibilityLabel="New equipment name"
-                    autoFocus
-                    returnKeyType="done"
-                    style={styles.input}
-                  />
-                  <View style={styles.formButtons}>
-                    <Pressable
-                      onPress={cancelAdd}
-                      accessibilityRole="button"
-                      style={({ pressed }) => [
-                        styles.cancelButton,
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <Text style={styles.cancelText}>Cancel</Text>
-                    </Pressable>
-                    <Pressable
-                      onPress={addEquipment}
-                      disabled={newName.trim() === ""}
-                      accessibilityRole="button"
-                      style={({ pressed }) => [
-                        styles.saveButton,
-                        newName.trim() === "" && styles.disabled,
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <Text style={styles.saveText}>Add</Text>
-                    </Pressable>
-                  </View>
-                </View>
-              ) : (
-                <Pressable
-                  onPress={() => setIsAdding(true)}
-                  accessibilityRole="button"
-                  style={({ pressed }) => [
-                    styles.addButton,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Text style={styles.addText}>+ Add equipment</Text>
-                </Pressable>
-              )
-            }
             keyboardShouldPersistTaps="handled"
             style={styles.flatList}
             contentContainerStyle={styles.listContent}
           />
+
+          {/* Outside the list, so it stays put while the cards scroll. */}
+          {isAdding ? (
+            <View style={styles.addForm}>
+              <TextInput
+                value={newName}
+                onChangeText={setNewName}
+                onSubmitEditing={addEquipment}
+                placeholder="Equipment name, e.g. Drill press"
+                placeholderTextColor="#737373"
+                accessibilityLabel="New equipment name"
+                autoFocus
+                returnKeyType="done"
+                style={styles.input}
+              />
+              <View style={styles.formButtons}>
+                <Pressable
+                  onPress={cancelAdd}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    styles.cancelButton,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text style={styles.cancelText}>Cancel</Text>
+                </Pressable>
+                <Pressable
+                  onPress={addEquipment}
+                  disabled={newName.trim() === ""}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    styles.saveButton,
+                    newName.trim() === "" && styles.disabled,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text style={styles.saveText}>Add</Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : (
+            <Pressable
+              onPress={() => setIsAdding(true)}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.addButton,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={styles.addText}>+ Add equipment</Text>
+            </Pressable>
+          )}
         </KeyboardAvoidingView>
 
         {pendingItem && (
@@ -227,7 +227,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   listContent: {
-    paddingBottom: 24,
+    paddingBottom: 12,
   },
   gap: {
     height: 12,
@@ -241,6 +241,7 @@ const styles = StyleSheet.create({
   addButton: {
     alignItems: "center",
     marginTop: 12,
+    marginBottom: 12,
     paddingVertical: 14,
     borderRadius: 12,
     backgroundColor: "#FCBA28",
@@ -252,6 +253,7 @@ const styles = StyleSheet.create({
   },
   addForm: {
     marginTop: 12,
+    marginBottom: 12,
     padding: 14,
     backgroundColor: "#1E1E1E",
     borderRadius: 12,
