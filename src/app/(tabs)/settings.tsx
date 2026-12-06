@@ -1,23 +1,48 @@
-import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { deleteAllData } from "@/lib/deleteAll";
+import {
+  loadRemindersOn,
+  turnRemindersOff,
+  turnRemindersOn,
+} from "@/lib/reminders";
 
 const RED = "#F87171";
+const GREEN = "#22C55E";
 
-// Placeholder rows; nothing is tappable yet.
-const SETTINGS = [
-  { id: "theme", label: "Theme", value: "Dark" },
-  { id: "reminders", label: "Reminders", value: "Off" },
-  { id: "about", label: "About", value: "CMMS 1.0.0" },
-];
+// Rows that only show a value; nothing to tap.
+const THEME = { label: "Theme", value: "Dark" };
+const ABOUT = { label: "About", value: "CMMS 1.0.0" };
 
 export default function SettingsScreen() {
   const [isConfirming, setIsConfirming] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isDeleted, setIsDeleted] = useState(false);
+  const [remindersOn, setRemindersOn] = useState(false);
+  // Shown under the Reminders card, e.g. "Reminders work on your phone."
+  const [reminderMessage, setReminderMessage] = useState<string | null>(null);
+
+  // Show the switch the way it was left.
+  useEffect(() => {
+    loadRemindersOn().then(setRemindersOn);
+  }, []);
+
+  // The Reminders switch. Turning it on asks for permission first, and
+  // stays off if it isn't given.
+  async function toggleReminders(on: boolean) {
+    setRemindersOn(on);
+    setReminderMessage(null);
+    if (on) {
+      const result = await turnRemindersOn();
+      setRemindersOn(result.on);
+      setReminderMessage(result.message);
+    } else {
+      await turnRemindersOff();
+    }
+  }
 
   // "Yes" on the pop-up: wipe everything.
   async function confirmDeleteAll() {
@@ -38,12 +63,36 @@ export default function SettingsScreen() {
       <Text style={styles.title}>Settings</Text>
 
       <View style={styles.list}>
-        {SETTINGS.map((item) => (
-          <View key={item.id} style={styles.row}>
-            <Text style={styles.rowTitle}>{item.label}</Text>
-            <Text style={styles.value}>{item.value}</Text>
+        <View style={styles.row}>
+          <Text style={styles.rowTitle}>{THEME.label}</Text>
+          <Text style={styles.value}>{THEME.value}</Text>
+        </View>
+
+        {/* Reminders: "Off"/"On", then a switch that's green when on. */}
+        <View>
+          <View style={styles.row}>
+            <Text style={styles.rowTitle}>Reminders</Text>
+            <Text style={[styles.value, remindersOn && styles.valueOn]}>
+              {remindersOn ? "On" : "Off"}
+            </Text>
+            <Switch
+              value={remindersOn}
+              onValueChange={toggleReminders}
+              trackColor={{ false: "#3A3A3A", true: GREEN }}
+              thumbColor="#F5F5F5"
+              accessibilityLabel="Reminders"
+              style={styles.switch}
+            />
           </View>
-        ))}
+          {reminderMessage !== null && (
+            <Text style={styles.reminderMessage}>{reminderMessage}</Text>
+          )}
+        </View>
+
+        <View style={styles.row}>
+          <Text style={styles.rowTitle}>{ABOUT.label}</Text>
+          <Text style={styles.value}>{ABOUT.value}</Text>
+        </View>
 
         {/* Press and hold (not a tap), so it can't be set off by accident. */}
         <Pressable
@@ -116,6 +165,18 @@ const styles = StyleSheet.create({
   },
   value: {
     fontSize: 15,
+    color: "#A3A3A3",
+  },
+  valueOn: {
+    color: GREEN,
+  },
+  switch: {
+    marginLeft: 12,
+  },
+  reminderMessage: {
+    marginTop: 6,
+    paddingHorizontal: 16,
+    fontSize: 13,
     color: "#A3A3A3",
   },
   // A third of the width, centred, with the hint under the label.

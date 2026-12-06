@@ -22,6 +22,7 @@ import {
   saveEquipmentList,
 } from "@/lib/equipmentList";
 import { deletePhoto } from "@/lib/photos";
+import { updateReminders } from "@/lib/reminders";
 import { loadAllTasks, removeTasks } from "@/lib/tasks";
 
 // Screens at least this wide (in pixels) show two columns of cards.
@@ -72,8 +73,9 @@ export default function HomeScreen() {
     const updated = equipment.filter((item) => item.id !== pendingDeleteId);
     deletePhoto(removed?.photoUri);
     setEquipment(updated);
-    saveEquipmentList(updated);
-    removeTasks(pendingDeleteId);
+    Promise.all([saveEquipmentList(updated), removeTasks(pendingDeleteId)])
+      // Drops reminders no other equipment's tasks need.
+      .then(updateReminders);
     setPendingDeleteId(null);
   }
 

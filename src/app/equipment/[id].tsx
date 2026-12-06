@@ -26,6 +26,7 @@ import TaskRow from "@/components/TaskRow";
 import type { Equipment, MaintenanceTask } from "@/data/equipment";
 import { loadEquipmentList, updateEquipment } from "@/lib/equipmentList";
 import { addHistoryEntry, formatTimestamp } from "@/lib/history";
+import { updateReminders } from "@/lib/reminders";
 import { loadAllTasks, saveTasks } from "@/lib/tasks";
 
 const AMBER = "#FCBA28";
@@ -150,7 +151,8 @@ export default function EquipmentDetailScreen() {
     if (!canSaveTask || !itemId) return;
     const updated = [...tasks, { name, when: newWhen.trim() }];
     setTasks(updated);
-    saveTasks(itemId, updated);
+    // Once saved, make sure there's a reminder for this task's repeat.
+    saveTasks(itemId, updated).then(updateReminders);
     setNewTask("");
     setNewWhen("");
     setIsAdding(false);
@@ -191,7 +193,8 @@ export default function EquipmentDetailScreen() {
     if (pendingDeleteIndex === null || !itemId) return;
     const updated = tasks.filter((_, index) => index !== pendingDeleteIndex);
     setTasks(updated);
-    saveTasks(itemId, updated);
+    // Drops the reminder if this was the last task with its repeat.
+    saveTasks(itemId, updated).then(updateReminders);
     setPendingDeleteIndex(null);
   }
 
