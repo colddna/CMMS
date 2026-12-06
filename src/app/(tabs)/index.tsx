@@ -1,18 +1,34 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  FlatList,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
 import EquipmentCard from "@/components/EquipmentCard";
 import { EQUIPMENT, type Equipment } from "@/data/equipment";
-import { loadEquipmentList, saveEquipmentList } from "@/lib/equipmentList";
+import {
+  createEquipment,
+  loadEquipmentList,
+  saveEquipmentList,
+} from "@/lib/equipmentList";
 import { loadAllTasks, removeTasks } from "@/lib/tasks";
 
 export default function HomeScreen() {
   const [equipment, setEquipment] = useState(EQUIPMENT);
   // The card a swipe asked to delete, or null.
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  // "+ Add equipment" turns into a name box while this is true.
+  const [isAdding, setIsAdding] = useState(false);
+  const [newName, setNewName] = useState("");
   const router = useRouter();
 
   // Each time this tab comes into view (e.g. back from a detail screen),
@@ -52,6 +68,23 @@ export default function HomeScreen() {
     setPendingDeleteId(null);
   }
 
+  // "Add" in the name box: a new card with just the name; the rest is
+  // filled in on its detail screen.
+  function addEquipment() {
+    const name = newName.trim();
+    if (name === "") return;
+    const updated = [...equipment, createEquipment(name)];
+    setEquipment(updated);
+    saveEquipmentList(updated);
+    setNewName("");
+    setIsAdding(false);
+  }
+
+  function cancelAdd() {
+    setNewName("");
+    setIsAdding(false);
+  }
+
   const pendingItem = equipment.find((item) => item.id === pendingDeleteId);
 
   // One card. FlatList calls this for each entry as it scrolls into view.
@@ -73,26 +106,75 @@ export default function HomeScreen() {
         Keeping you on track and your equipment.
       </Text>
 
-      <FlatList
-        data={equipment}
-        keyExtractor={(item) => item.id}
-        renderItem={renderCard}
-        ItemSeparatorComponent={CardGap}
-        ListEmptyComponent={<Text style={styles.empty}>No equipment yet.</Text>}
-        ListFooterComponent={
-          <Pressable
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.addButton,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={styles.addText}>+ Add equipment</Text>
-          </Pressable>
-        }
+      <KeyboardAvoidingView
         style={styles.list}
-        contentContainerStyle={styles.listContent}
-      />
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <FlatList
+          data={equipment}
+          keyExtractor={(item) => item.id}
+          renderItem={renderCard}
+          ItemSeparatorComponent={CardGap}
+          ListEmptyComponent={
+            <Text style={styles.empty}>No equipment yet.</Text>
+          }
+          ListFooterComponent={
+            isAdding ? (
+              <View style={styles.addForm}>
+                <TextInput
+                  value={newName}
+                  onChangeText={setNewName}
+                  onSubmitEditing={addEquipment}
+                  placeholder="Equipment name, e.g. Drill press"
+                  placeholderTextColor="#737373"
+                  accessibilityLabel="New equipment name"
+                  autoFocus
+                  returnKeyType="done"
+                  style={styles.input}
+                />
+                <View style={styles.formButtons}>
+                  <Pressable
+                    onPress={cancelAdd}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [
+                      styles.cancelButton,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={styles.cancelText}>Cancel</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={addEquipment}
+                    disabled={newName.trim() === ""}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [
+                      styles.saveButton,
+                      newName.trim() === "" && styles.disabled,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={styles.saveText}>Add</Text>
+                  </Pressable>
+                </View>
+              </View>
+            ) : (
+              <Pressable
+                onPress={() => setIsAdding(true)}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  styles.addButton,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.addText}>+ Add equipment</Text>
+              </Pressable>
+            )
+          }
+          keyboardShouldPersistTaps="handled"
+          style={styles.flatList}
+          contentContainerStyle={styles.listContent}
+        />
+      </KeyboardAvoidingView>
 
       {pendingItem && (
         <ConfirmDialog
@@ -136,6 +218,9 @@ const styles = StyleSheet.create({
     flex: 1,
     marginTop: 28,
   },
+  flatList: {
+    flex: 1,
+  },
   listContent: {
     paddingBottom: 24,
   },
@@ -159,6 +244,57 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: "700",
     color: "#121212",
+  },
+  addForm: {
+    marginTop: 12,
+    padding: 14,
+    backgroundColor: "#1E1E1E",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#FCBA28",
+    gap: 10,
+  },
+  input: {
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    fontSize: 16,
+    color: "#F5F5F5",
+    backgroundColor: "#121212",
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#3A3A3A",
+  },
+  formButtons: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  cancelButton: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#3A3A3A",
+  },
+  cancelText: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#F5F5F5",
+  },
+  saveButton: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: 12,
+    borderRadius: 10,
+    backgroundColor: "#FCBA28",
+  },
+  saveText: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#121212",
+  },
+  disabled: {
+    opacity: 0.4,
   },
   pressed: {
     opacity: 0.6,

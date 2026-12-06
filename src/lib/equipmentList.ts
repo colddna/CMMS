@@ -44,3 +44,32 @@ export async function saveEquipmentList(list: Equipment[]) {
     console.warn("Couldn't save the equipment list:", error);
   }
 }
+
+// A new piece of equipment with just a name; the other details are
+// filled in later on its detail screen.
+export function createEquipment(title: string): Equipment {
+  const slug =
+    title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") || "equipment";
+  return {
+    // The time part keeps two items with the same name apart.
+    id: `${slug}-${Date.now().toString(36)}`,
+    title,
+    completedToday: false,
+    identifier: "",
+    serialNumber: "",
+    location: "",
+    status: "Operational",
+    tasks: [],
+  };
+}
+
+// Replaces one saved item with its edited version.
+export async function updateEquipment(updated: Equipment) {
+  const list = await loadEquipmentList();
+  await saveEquipmentList(
+    list.map((item) => (item.id === updated.id ? updated : item)),
+  );
+}

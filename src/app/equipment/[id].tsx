@@ -13,8 +13,12 @@ import {
 } from "react-native";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
+import EquipmentDetails, {
+  type EquipmentFields,
+} from "@/components/EquipmentDetails";
 import TaskRow from "@/components/TaskRow";
-import { findEquipment, type EquipmentStatus } from "@/data/equipment";
+import type { Equipment } from "@/data/equipment";
+import { loadEquipmentList, updateEquipment } from "@/lib/equipmentList";
 import { loadAllTasks, saveTasks } from "@/lib/tasks";
 
 const AMBER = "#FCBA28";
@@ -38,11 +42,9 @@ const HEADER_OPTIONS = {
 export default function EquipmentDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const item = findEquipment(id);
-
-  // Starts with the demo tasks, then switches to the saved list (if any)
-  // once it has loaded from AsyncStorage.
-  const [tasks, setTasks] = useState(item?.tasks ?? []);
+  // undefined while loading, null if no equipment has this id.
+  const [item, setItem] = useState<Equipment | null | undefined>(undefined);
+  const [tasks, setTasks] = useState<string[]>([]);
   // Adding waits for the load, so a new task can't replace saved ones.
   const [hasLoaded, setHasLoaded] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
@@ -53,20 +55,33 @@ export default function EquipmentDetailScreen() {
   );
 
   const itemId = item?.id;
+
+  // Find this item in the saved equipment list (which includes newly
+  // added equipment), plus its saved tasks.
   useEffect(() => {
-    if (!itemId) return;
     // Ignore a load that finishes after leaving this screen.
     let isCurrent = true;
-    loadAllTasks().then((saved) => {
-      if (!isCurrent) return;
-      const savedTasks = saved[itemId];
-      if (savedTasks) setTasks(savedTasks);
-      setHasLoaded(true);
-    });
+    Promise.all([loadEquipmentList(), loadAllTasks()]).then(
+      ([list, savedTasks]) => {
+        if (!isCurrent) return;
+        const found = list.find((entry) => entry.id === id) ?? null;
+        setItem(found);
+        if (found) setTasks(savedTasks[found.id] ?? found.tasks);
+        setHasLoaded(true);
+      },
+    );
     return () => {
       isCurrent = false;
     };
-  }, [itemId]);
+  }, [id]);
+
+  // "Save details" on the details card.
+  function saveDetails(fields: EquipmentFields) {
+    if (!item) return;
+    const updated = { ...item, ...fields };
+    setItem(updated);
+    updateEquipment(updated);
+  }
 
   // Back to the list. Opened straight from a link (web), there's no
   // screen to go back to, so go to the home tab instead.
@@ -99,7 +114,16 @@ export default function EquipmentDetailScreen() {
     setPendingDeleteIndex(null);
   }
 
-  if (!item) {
+  if (item === undefined) {
+    // Still loading (a split second).
+    return (
+      <View style={styles.container}>
+        <Stack.Screen options={HEADER_OPTIONS} />
+      </View>
+    );
+  }
+
+  if (item === null) {
     return (
       <View style={styles.container}>
         <Stack.Screen options={HEADER_OPTIONS} />
@@ -135,26 +159,7 @@ export default function EquipmentDetailScreen() {
         />
         <Text style={styles.title}>{item.title}</Text>
 
-        {/* Two columns: identifier + serial on the left,
-            location + status on the right. */}
-        <View style={styles.details}>
-          <View style={styles.column}>
-            <Text style={styles.label}>Equipment identifier</Text>
-            <Text style={styles.value}>{item.identifier}</Text>
-            <Text style={[styles.label, styles.labelSpaced]}>
-              Serial number
-            </Text>
-            <Text style={styles.value}>{item.serialNumber}</Text>
-          </View>
-          <View style={[styles.column, styles.columnRight]}>
-            <Text style={styles.label}>Location</Text>
-            <Text style={styles.value}>{item.location}</Text>
-            <Text style={[styles.label, styles.labelSpaced]}>Status</Text>
-            <Text style={[styles.value, STATUS_STYLES[item.status]]}>
-              {item.status}
-            </Text>
-          </View>
-        </View>
+        <EquipmentDetails item={item} onSave={saveDetails} />
 
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Maintenance tasks</Text>
@@ -293,45 +298,6 @@ const styles = StyleSheet.create({
     color: "#F5F5F5",
     textAlign: "center",
   },
-  details: {
-    flexDirection: "row",
-    marginTop: 24,
-    padding: 16,
-    backgroundColor: "#1E1E1E",
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "#2C2C2C",
-  },
-  column: {
-    flex: 1,
-  },
-  columnRight: {
-    alignItems: "flex-end",
-  },
-  label: {
-    fontSize: 12,
-    fontWeight: "600",
-    letterSpacing: 0.5,
-    textTransform: "uppercase",
-    color: "#737373",
-  },
-  labelSpaced: {
-    marginTop: 14,
-  },
-  value: {
-    marginTop: 2,
-    fontSize: 17,
-    color: "#F5F5F5",
-  },
-  statusOperational: {
-    color: "#4ADE80",
-  },
-  statusNeedsService: {
-    color: AMBER,
-  },
-  statusDown: {
-    color: "#F87171",
-  },
   sectionHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -467,10 +433,3 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
 });
-
-// Status text color: green when running, amber when due, red when down.
-const STATUS_STYLES: Record<EquipmentStatus, object> = {
-  Operational: styles.statusOperational,
-  "Needs service": styles.statusNeedsService,
-  Down: styles.statusDown,
-};
