@@ -19,19 +19,8 @@ const INITIAL_SECTIONS: Section[] = [
 // Placeholder picture for every row until each has its own icon.
 const PLACEHOLDER_IMAGE = require("@/assets/images/icon.png");
 
-export default function EquipmentScreen() {
-  const [sections, setSections] = useState(INITIAL_SECTIONS);
-
-  // Flip one row's Done state.
-  function toggleDone(id: string) {
-    setSections((current) =>
-      current.map((section) =>
-        section.id === id
-          ? { ...section, completedToday: !section.completedToday }
-          : section,
-      ),
-    );
-  }
+export default function HomeScreen() {
+  const [sections] = useState(INITIAL_SECTIONS);
 
   return (
     // No header above, so pad the top; the tab bar handles the bottom.
@@ -43,8 +32,8 @@ export default function EquipmentScreen() {
 
       <View style={styles.list}>
         {sections.map((section) => (
-          // The card is a plain View: the row's Pressable and the Done
-          // button sit side by side (a button can't go inside a button).
+          // The card is a plain View: the row's Pressable and the > button
+          // sit side by side (a button can't go inside a button).
           <View key={section.id} style={styles.card}>
             <Pressable
               accessibilityRole="button"
@@ -61,24 +50,15 @@ export default function EquipmentScreen() {
               <Text style={styles.cardTitle}>{section.title}</Text>
             </Pressable>
             <Pressable
-              onPress={() => toggleDone(section.id)}
               accessibilityRole="button"
-              accessibilityState={{ selected: section.completedToday }}
-              accessibilityLabel={`Mark ${section.title} done`}
+              accessibilityLabel={`Open ${section.title}`}
+              hitSlop={8}
               style={({ pressed }) => [
-                styles.doneButton,
-                section.completedToday && styles.doneButtonActive,
+                styles.chevronButton,
                 pressed && styles.pressed,
               ]}
             >
-              <Text
-                style={[
-                  styles.doneText,
-                  section.completedToday && styles.doneTextActive,
-                ]}
-              >
-                Done
-              </Text>
+              <Text style={styles.chevron}>&gt;</Text>
             </Pressable>
           </View>
         ))}
@@ -143,23 +123,14 @@ const styles = StyleSheet.create({
     fontSize: 17,
     color: "#F5F5F5",
   },
-  doneButton: {
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: "#FCBA28",
+  chevronButton: {
+    paddingVertical: 6,
+    paddingHorizontal: 10,
   },
-  doneButtonActive: {
-    backgroundColor: "#FCBA28",
-  },
-  doneText: {
-    fontSize: 15,
-    fontWeight: "600",
+  chevron: {
+    fontSize: 22,
+    fontWeight: "700",
     color: "#FCBA28",
-  },
-  doneTextActive: {
-    color: "#121212",
   },
   addButton: {
     alignItems: "center",
