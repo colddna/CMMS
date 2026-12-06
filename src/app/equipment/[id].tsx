@@ -41,6 +41,12 @@ const HOME = "/" as Href;
 // Choices for "When is it needed?".
 const WHEN_CHOICES = ["Daily", "Weekly", "Monthly", "Yearly"];
 
+// Compares two bits of text, ignoring capitals and extra spaces.
+function sameText(a: string, b: string) {
+  const tidy = (text: string) => text.trim().replace(/\s+/g, " ").toLowerCase();
+  return tidy(a) === tidy(b);
+}
+
 // Header bar for this screen: dark, with an amber back arrow.
 const HEADER_OPTIONS = {
   title: "Equipment",
@@ -131,9 +137,17 @@ export default function EquipmentDetailScreen() {
     else router.replace(HOME);
   }
 
+  // Same name and same "when" as a task this equipment already has
+  // (ignoring capitals and extra spaces) means it's a repeat.
+  const isDuplicate = tasks.some(
+    (task) => sameText(task.name, newTask) && sameText(task.when, newWhen),
+  );
+  const canSaveTask = newTask.trim() !== "" && !isDuplicate;
+
   function saveTask() {
-    const name = newTask.trim();
-    if (name === "" || !itemId) return;
+    // Tidy extra spaces: "  drain   tank " is saved as "drain tank".
+    const name = newTask.trim().replace(/\s+/g, " ");
+    if (!canSaveTask || !itemId) return;
     const updated = [...tasks, { name, when: newWhen.trim() }];
     setTasks(updated);
     saveTasks(itemId, updated);
@@ -311,6 +325,11 @@ export default function EquipmentDetailScreen() {
                 );
               })}
             </View>
+            {isDuplicate && (
+              <Text style={styles.duplicate} accessibilityLiveRegion="polite">
+                This task is already on the list.
+              </Text>
+            )}
             <View style={styles.formButtons}>
               <Pressable
                 onPress={cancelTask}
@@ -324,11 +343,11 @@ export default function EquipmentDetailScreen() {
               </Pressable>
               <Pressable
                 onPress={saveTask}
-                disabled={newTask.trim() === ""}
+                disabled={!canSaveTask}
                 accessibilityRole="button"
                 style={({ pressed }) => [
                   styles.saveButton,
-                  newTask.trim() === "" && styles.disabled,
+                  !canSaveTask && styles.disabled,
                   pressed && styles.pressed,
                 ]}
               >
@@ -489,6 +508,11 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     borderWidth: 1,
     borderColor: "#3A3A3A",
+  },
+  duplicate: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#F87171",
   },
   whenLabel: {
     marginTop: 2,
