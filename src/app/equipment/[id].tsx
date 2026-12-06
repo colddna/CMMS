@@ -18,6 +18,7 @@ import EquipmentDetails, {
   type EquipmentFields,
 } from "@/components/EquipmentDetails";
 import PhotoPrompt from "@/components/PhotoPrompt";
+import { deletePhoto } from "@/lib/photos";
 import TaskRow from "@/components/TaskRow";
 import type { Equipment } from "@/data/equipment";
 import { loadEquipmentList, updateEquipment } from "@/lib/equipmentList";
@@ -90,6 +91,7 @@ export default function EquipmentDetailScreen() {
 
   function savePhoto(uri: string) {
     if (!item) return;
+    deletePhoto(item.photoUri); // the photo being replaced, if any
     const updated = { ...item, photoUri: uri };
     setItem(updated);
     updateEquipment(updated);

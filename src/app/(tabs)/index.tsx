@@ -20,6 +20,7 @@ import {
   loadEquipmentList,
   saveEquipmentList,
 } from "@/lib/equipmentList";
+import { deletePhoto } from "@/lib/photos";
 import { loadAllTasks, removeTasks } from "@/lib/tasks";
 
 export default function HomeScreen() {
@@ -61,7 +62,9 @@ export default function HomeScreen() {
   // "Yes" on the pop-up: remove the equipment and its saved tasks.
   function confirmDelete() {
     if (pendingDeleteId === null) return;
+    const removed = equipment.find((item) => item.id === pendingDeleteId);
     const updated = equipment.filter((item) => item.id !== pendingDeleteId);
+    deletePhoto(removed?.photoUri);
     setEquipment(updated);
     saveEquipmentList(updated);
     removeTasks(pendingDeleteId);

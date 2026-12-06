@@ -156,9 +156,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   cardImage: {
-    width: 48,
-    height: 48,
-    borderRadius: 10,
+    width: 96,
+    height: 96,
+    borderRadius: 20,
   },
   cardText: {
     flex: 1,

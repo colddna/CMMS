@@ -1,3 +1,4 @@
+import { Directory, File, Paths } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import { Platform } from "react-native";
 
@@ -22,7 +23,43 @@ const PICKER_OPTIONS: ImagePicker.ImagePickerOptions = {
 // photos can't be kept there.
 const MAX_WEB_PHOTO_LENGTH = 1_500_000;
 
-function toPhotoResult(result: ImagePicker.ImagePickerResult): PhotoResult {
+// On phones the picker leaves the photo in temporary storage, which the
+// phone may clear. Photos are copied into this folder in the app's
+// permanent storage instead.
+function photoFolder() {
+  return new Directory(Paths.document, "equipment-photos");
+}
+
+async function keepPermanently(tempUri: string): Promise<string> {
+  const folder = photoFolder();
+  folder.create({ intermediates: true, idempotent: true });
+  const source = new File(tempUri);
+  const extension = source.name.includes(".")
+    ? source.name.slice(source.name.lastIndexOf("."))
+    : ".jpg";
+  const saved = new File(
+    folder,
+    `photo-${Date.now().toString(36)}${extension}`,
+  );
+  await source.copy(saved);
+  return saved.uri;
+}
+
+// Deletes a photo the app saved, once it's replaced or its equipment is
+// removed. Leaves web photos and anything outside the folder alone.
+export function deletePhoto(uri: string | undefined) {
+  if (IS_WEB || !uri || !uri.startsWith(photoFolder().uri)) return;
+  try {
+    const file = new File(uri);
+    if (file.exists) file.delete();
+  } catch (error) {
+    console.warn("Couldn't delete an old photo:", error);
+  }
+}
+
+async function toPhotoResult(
+  result: ImagePicker.ImagePickerResult,
+): Promise<PhotoResult> {
   if (result.canceled) return null;
   const asset = result.assets[0];
 
@@ -37,7 +74,12 @@ function toPhotoResult(result: ImagePicker.ImagePickerResult): PhotoResult {
     return { uri: dataUri };
   }
 
-  return { uri: asset.uri };
+  try {
+    return { uri: await keepPermanently(asset.uri) };
+  } catch (error) {
+    console.warn("Couldn't save the photo:", error);
+    return { error: "Couldn't save that photo. Please try again." };
+  }
 }
 
 // Opens the camera. On phones it asks for camera access first.
