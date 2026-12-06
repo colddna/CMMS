@@ -8,6 +8,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -22,6 +23,11 @@ import {
 } from "@/lib/equipmentList";
 import { deletePhoto } from "@/lib/photos";
 import { loadAllTasks, removeTasks } from "@/lib/tasks";
+
+// Screens at least this wide (in pixels) show two columns of cards.
+const TWO_COLUMN_WIDTH = 700;
+// Space between cards, down and across.
+const CARD_GAP = 12;
 
 export default function HomeScreen() {
   const [equipment, setEquipment] = useState(EQUIPMENT);
@@ -90,14 +96,28 @@ export default function HomeScreen() {
 
   const pendingItem = equipment.find((item) => item.id === pendingDeleteId);
 
+  // The screen's width, kept up to date when a phone rotates or a
+  // browser window is resized. Wide screens (tablets, landscape, desktop)
+  // get two columns of cards; phones get one.
+  const { width } = useWindowDimensions();
+  const numColumns = width >= TWO_COLUMN_WIDTH ? 2 : 1;
+
   // One card. FlatList calls this for each entry as it scrolls into view.
-  function renderCard({ item }: { item: Equipment }) {
-    return (
+  function renderCard({ item, index }: { item: Equipment; index: number }) {
+    const card = (
       <EquipmentCard
         item={item}
         onOpen={openEquipment}
         onRequestDelete={setPendingDeleteId}
       />
+    );
+    if (numColumns === 1) return card;
+    // In two columns, a card left on its own in the last row stays
+    // half-width instead of stretching across.
+    const isAlone =
+      index === equipment.length - 1 && equipment.length % 2 === 1;
+    return (
+      <View style={[styles.cell, isAlone && styles.cellAlone]}>{card}</View>
     );
   }
 
@@ -118,6 +138,11 @@ export default function HomeScreen() {
           behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
           <FlatList
+            // FlatList can't change its column count while showing, so a
+            // new key makes it start fresh when the layout switches.
+            key={numColumns}
+            numColumns={numColumns}
+            columnWrapperStyle={numColumns > 1 ? styles.row : undefined}
             data={equipment}
             keyExtractor={(item) => item.id}
             renderItem={renderCard}
@@ -231,11 +256,25 @@ const styles = StyleSheet.create({
   flatList: {
     flex: 1,
   },
+  // Two-column layout: the gap between the columns...
+  row: {
+    gap: CARD_GAP,
+  },
+  // ...each card takes half the row...
+  cell: {
+    flex: 1,
+  },
+  // ...and a card alone in the last row takes half the width, less half
+  // the gap, so it lines up with the cards above it.
+  cellAlone: {
+    maxWidth: "50%",
+    paddingRight: CARD_GAP / 2,
+  },
   listContent: {
     paddingBottom: 12,
   },
   gap: {
-    height: 12,
+    height: CARD_GAP,
   },
   empty: {
     marginTop: 12,
