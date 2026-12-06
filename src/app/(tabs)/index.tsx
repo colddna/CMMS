@@ -19,7 +19,7 @@ const INITIAL_SECTIONS: Section[] = [
 // Placeholder picture for every row until each has its own icon.
 const PLACEHOLDER_IMAGE = require("@/assets/images/icon.png");
 
-export default function Index() {
+export default function EquipmentScreen() {
   const [sections, setSections] = useState(INITIAL_SECTIONS);
 
   // Flip one row's Done state.
@@ -34,7 +34,8 @@ export default function Index() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    // No header above, so pad the top; the tab bar handles the bottom.
+    <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
       <Text style={styles.title}>My Equipment</Text>
       <Text style={styles.subtitle}>
         Keeping you on track and your equipment.
