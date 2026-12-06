@@ -16,8 +16,8 @@ export type Equipment = {
 
 export const EQUIPMENT: Equipment[] = [
   {
-    id: "equipment",
-    title: "Equipment",
+    id: "air-compressor",
+    title: "Air compressor",
     completedToday: false,
     identifier: "Compressor",
     serialNumber: "DEMO-03",
@@ -26,8 +26,8 @@ export const EQUIPMENT: Equipment[] = [
     tasks: ["Drain tank", "Check oil level"],
   },
   {
-    id: "schedule",
-    title: "Schedule",
+    id: "forklift",
+    title: "Forklift",
     completedToday: false,
     identifier: "Forklift",
     serialNumber: "DEMO-01",
@@ -36,8 +36,8 @@ export const EQUIPMENT: Equipment[] = [
     tasks: ["Check tire pressure"],
   },
   {
-    id: "history",
-    title: "History",
+    id: "generator",
+    title: "Generator",
     completedToday: false,
     identifier: "Generator",
     serialNumber: "DEMO-02",
@@ -46,8 +46,8 @@ export const EQUIPMENT: Equipment[] = [
     tasks: ["Load test"],
   },
   {
-    id: "settings",
-    title: "Settings",
+    id: "hvac-unit",
+    title: "HVAC unit",
     completedToday: false,
     identifier: "HVAC unit",
     serialNumber: "DEMO-04",
