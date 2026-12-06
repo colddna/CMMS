@@ -1,3 +1,4 @@
+import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -13,11 +14,11 @@ import {
 const RED = "#F87171";
 const GREEN = "#22C55E";
 
-// Rows that only show a value; nothing to tap.
-const THEME = { label: "Theme", value: "Dark" };
+// A row that only shows a value; nothing to tap.
 const ABOUT = { label: "About", value: "CMMS 1.0.0" };
 
 export default function SettingsScreen() {
+  const router = useRouter();
   const [isConfirming, setIsConfirming] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isDeleted, setIsDeleted] = useState(false);
@@ -63,10 +64,16 @@ export default function SettingsScreen() {
       <Text style={styles.title}>Settings</Text>
 
       <View style={styles.list}>
-        <View style={styles.row}>
-          <Text style={styles.rowTitle}>{THEME.label}</Text>
-          <Text style={styles.value}>{THEME.value}</Text>
-        </View>
+        {/* Opens the Contact screen, like tapping an equipment card. */}
+        <Pressable
+          onPress={() => router.push("/contact")}
+          accessibilityRole="button"
+          accessibilityLabel="Contact"
+          style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+        >
+          <Text style={styles.rowTitle}>Contact</Text>
+          <Text style={styles.chevron}>›</Text>
+        </Pressable>
 
         {/* Reminders: "Off"/"On", then a switch that's green when on. */}
         <View>
@@ -165,6 +172,10 @@ const styles = StyleSheet.create({
   },
   value: {
     fontSize: 15,
+    color: "#A3A3A3",
+  },
+  chevron: {
+    fontSize: 22,
     color: "#A3A3A3",
   },
   valueOn: {
