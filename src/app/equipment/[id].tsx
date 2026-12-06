@@ -1,7 +1,9 @@
 import { Stack, useLocalSearchParams, useRouter, type Href } from "expo-router";
-import { useEffect, useState } from "react";
+import { useHeaderHeight } from "expo-router/react-navigation";
+import { useEffect, useRef, useState } from "react";
 import {
   Image,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -10,6 +12,7 @@ import {
   Text,
   TextInput,
   View,
+  type ScrollViewInstance,
 } from "react-native";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -51,6 +54,23 @@ export default function EquipmentDetailScreen() {
   // Adding waits for the load, so a new task can't replace saved ones.
   const [hasLoaded, setHasLoaded] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
+  const headerHeight = useHeaderHeight();
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  // Where the "add task" box sits in the scrolling content.
+  const taskFormY = useRef(0);
+
+  // Once the keyboard is up, scroll the "add task" box into view so it
+  // isn't hidden behind the keyboard.
+  useEffect(() => {
+    if (!isAdding) return;
+    const subscription = Keyboard.addListener("keyboardDidShow", () => {
+      scrollRef.current?.scrollTo({
+        y: Math.max(0, taskFormY.current - 16),
+        animated: true,
+      });
+    });
+    return () => subscription.remove();
+  }, [isAdding]);
   const [newTask, setNewTask] = useState("");
   const [isPhotoPromptOpen, setIsPhotoPromptOpen] = useState(false);
   // The task a swipe asked to delete (its place in the list), or null.
@@ -160,9 +180,12 @@ export default function EquipmentDetailScreen() {
     <KeyboardAvoidingView
       style={styles.container}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
+      // The header sits above this screen; count it, or iOS stops short.
+      keyboardVerticalOffset={headerHeight}
     >
       <Stack.Screen options={HEADER_OPTIONS} />
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
@@ -208,7 +231,12 @@ export default function EquipmentDetailScreen() {
         </View>
 
         {isAdding && (
-          <View style={styles.form}>
+          <View
+            style={styles.form}
+            onLayout={(event) => {
+              taskFormY.current = event.nativeEvent.layout.y;
+            }}
+          >
             <TextInput
               value={newTask}
               onChangeText={setNewTask}
