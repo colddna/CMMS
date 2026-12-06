@@ -1,0 +1,37 @@
+[
+  {
+    "id": "supervisor",
+    "name": "Maintenance supervisor",
+    "role": "Shift lead · approves work orders",
+    "phone": "(555) 010-0101",
+    "email": "supervisor@example.com"
+  },
+  {
+    "id": "compressor",
+    "name": "Air compressor service",
+    "role": "Oil-free compressors · filters, belts",
+    "phone": "(555) 010-0102",
+    "email": "compressors@example.com"
+  },
+  {
+    "id": "forklift",
+    "name": "Forklift repair",
+    "role": "Batteries, tyres, hydraulics",
+    "phone": "(555) 010-0103",
+    "email": "forklifts@example.com"
+  },
+  {
+    "id": "hvac",
+    "name": "HVAC service",
+    "role": "Heating and cooling · filter changes",
+    "phone": "(555) 010-0104",
+    "email": "hvac@example.com"
+  },
+  {
+    "id": "safety",
+    "name": "Safety officer",
+    "role": "Lockout/tagout · incident reports",
+    "phone": "(555) 010-0105",
+    "email": "safety@example.com"
+  }
+]
