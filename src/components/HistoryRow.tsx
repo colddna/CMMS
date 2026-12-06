@@ -63,13 +63,23 @@ export default function HistoryRow({
       <Animated.View
         style={[styles.row, slideStyle]}
         accessible
-        accessibilityLabel={`${entry.equipment}, ${entry.status}, ${entry.when}`}
+        accessibilityLabel={[
+          entry.equipment,
+          entry.task,
+          entry.status,
+          entry.when,
+        ]
+          .filter(Boolean)
+          .join(", ")}
         accessibilityHint="Swipe left or right to delete"
         accessibilityActions={[{ name: "delete", label: "Delete" }]}
         onAccessibilityAction={handleAccessibilityAction}
       >
         <View style={styles.rowText}>
           <Text style={styles.rowTitle}>{entry.equipment}</Text>
+          {entry.task !== undefined && (
+            <Text style={styles.task}>{entry.task}</Text>
+          )}
           <Text style={styles.when}>{entry.when}</Text>
         </View>
         <Text style={styles.status}>{entry.status}</Text>
@@ -96,6 +106,11 @@ const styles = StyleSheet.create({
   rowTitle: {
     fontSize: 17,
     color: "#F5F5F5",
+  },
+  task: {
+    marginTop: 2,
+    fontSize: 15,
+    color: "#D4D4D4",
   },
   when: {
     marginTop: 2,

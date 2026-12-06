@@ -25,6 +25,7 @@ import { deletePhoto } from "@/lib/photos";
 import TaskRow from "@/components/TaskRow";
 import type { Equipment, MaintenanceTask } from "@/data/equipment";
 import { loadEquipmentList, updateEquipment } from "@/lib/equipmentList";
+import { addHistoryEntry, formatTimestamp } from "@/lib/history";
 import { loadAllTasks, saveTasks } from "@/lib/tasks";
 
 const AMBER = "#FCBA28";
@@ -78,6 +79,8 @@ export default function EquipmentDetailScreen() {
   const [newWhen, setNewWhen] = useState("");
   const [isPhotoPromptOpen, setIsPhotoPromptOpen] = useState(false);
   // The task a swipe asked to delete (its place in the list), or null.
+  // The task a tap asked to mark done (its place in the list), or null.
+  const [pendingDoneIndex, setPendingDoneIndex] = useState<number | null>(null);
   const [pendingDeleteIndex, setPendingDeleteIndex] = useState<number | null>(
     null,
   );
@@ -143,6 +146,30 @@ export default function EquipmentDetailScreen() {
     setNewTask("");
     setNewWhen("");
     setIsAdding(false);
+  }
+
+  // "Yes" on "Mark as done?": note when it was done (for the due count;
+  // the task itself looks the same), log it in Maintenance History with
+  // a date and time, and go to the History page.
+  async function confirmDone() {
+    if (pendingDoneIndex === null || !itemId || !item) return;
+    const task = tasks[pendingDoneIndex];
+    const now = new Date();
+    const updated = tasks.map((t, index) =>
+      index === pendingDoneIndex ? { ...t, lastDone: now.toISOString() } : t,
+    );
+    setTasks(updated);
+    setPendingDoneIndex(null);
+    await Promise.all([
+      saveTasks(itemId, updated),
+      addHistoryEntry({
+        equipment: item.title,
+        task: task.name,
+        status: "Completed",
+        when: formatTimestamp(now),
+      }),
+    ]);
+    router.push("/history");
   }
 
   // "Yes" on the pop-up: remove the task and save the shorter list.
@@ -318,6 +345,7 @@ export default function EquipmentDetailScreen() {
               name={task.name}
               when={task.when}
               index={index}
+              onRequestDone={setPendingDoneIndex}
               onRequestDelete={setPendingDeleteIndex}
             />
           ))}
@@ -360,6 +388,18 @@ export default function EquipmentDetailScreen() {
           equipmentName={item.title}
           onPhoto={savePhoto}
           onClose={() => setIsPhotoPromptOpen(false)}
+        />
+      )}
+
+      {pendingDoneIndex !== null && (
+        <ConfirmDialog
+          title="Mark as done?"
+          message={`Service/maintenance "${tasks[pendingDoneIndex].name}" on ${item.title} will be logged as completed in Maintenance History.`}
+          confirmLabel="Yes"
+          cancelLabel="No"
+          onConfirm={confirmDone}
+          tone="positive"
+          onCancel={() => setPendingDoneIndex(null)}
         />
       )}
 

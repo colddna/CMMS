@@ -1,4 +1,9 @@
-import { StyleSheet, Text, type AccessibilityActionEvent } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  type AccessibilityActionEvent,
+} from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
   useAnimatedStyle,
@@ -15,24 +20,39 @@ type TaskRowProps = {
   // When it's needed ("Weekly", a date…), or "" if not set.
   when: string;
   index: number;
+  // Called on a tap; the screen asks "Mark as done?" first.
+  onRequestDone: (index: number) => void;
   // Called after a long enough swipe; the screen asks "Delete?" first.
   onRequestDelete: (index: number) => void;
 };
 
-// One maintenance task card. Swipe it left or right to delete it.
+// One maintenance task card. Tap it to mark it done; swipe it left or
+// right to delete it.
 export default function TaskRow({
   name,
   when,
   index,
+  onRequestDone,
   onRequestDelete,
 }: TaskRowProps) {
   const translateX = useSharedValue(0);
+  // True once a swipe has started, so letting go doesn't also count as
+  // a tap.
+  const panned = useSharedValue(false);
 
   const swipe = usePanGesture({
     // Start after 10px sideways; give up if the finger moves up or down
     // first, so the screen still scrolls.
     activeOffsetX: [-10, 10],
     failOffsetY: [-10, 10],
+    onBegin: () => {
+      "worklet";
+      panned.set(false);
+    },
+    onActivate: () => {
+      "worklet";
+      panned.set(true);
+    },
     onUpdate: (event) => {
       "worklet";
       translateX.set(event.translationX);
@@ -51,6 +71,11 @@ export default function TaskRow({
     transform: [{ translateX: translateX.get() }],
   }));
 
+  function handlePress() {
+    if (panned.get()) return;
+    onRequestDone(index);
+  }
+
   // Screen readers can't swipe, so offer a Delete action instead.
   function handleAccessibilityAction(event: AccessibilityActionEvent) {
     if (event.nativeEvent.actionName === "delete") onRequestDelete(index);
@@ -58,16 +83,19 @@ export default function TaskRow({
 
   return (
     <GestureDetector gesture={swipe}>
-      <Animated.View
-        style={[styles.card, slideStyle]}
-        accessible
-        accessibilityLabel={when ? `${name}, ${when}` : name}
-        accessibilityHint="Swipe left or right to delete"
-        accessibilityActions={[{ name: "delete", label: "Delete" }]}
-        onAccessibilityAction={handleAccessibilityAction}
-      >
-        <Text style={styles.name}>{name}</Text>
-        {when !== "" && <Text style={styles.when}>{when}</Text>}
+      <Animated.View style={slideStyle}>
+        <Pressable
+          onPress={handlePress}
+          accessibilityRole="button"
+          accessibilityLabel={when ? `${name}, ${when}` : name}
+          accessibilityHint="Tap to mark as done. Swipe left or right to delete"
+          accessibilityActions={[{ name: "delete", label: "Delete" }]}
+          onAccessibilityAction={handleAccessibilityAction}
+          style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+        >
+          <Text style={styles.name}>{name}</Text>
+          {when !== "" && <Text style={styles.when}>{when}</Text>}
+        </Pressable>
       </Animated.View>
     </GestureDetector>
   );
@@ -91,5 +119,8 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "600",
     color: "#FCBA28",
+  },
+  pressed: {
+    opacity: 0.6,
   },
 });

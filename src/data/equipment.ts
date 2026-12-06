@@ -8,6 +8,9 @@ export type EquipmentStatus = "Operational" | "Needs service" | "Down";
 export type MaintenanceTask = {
   name: string;
   when: string;
+  // When it was last marked done (an ISO date-time). Not shown on the
+  // task; it's only used to work out whether the task is due again.
+  lastDone?: string;
 };
 
 export type Equipment = {

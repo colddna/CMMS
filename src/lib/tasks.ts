@@ -19,12 +19,10 @@ export function toTasks(value: unknown): MaintenanceTask[] {
       task !== null &&
       typeof task.name === "string"
     ) {
-      return [
-        {
-          name: task.name,
-          when: typeof task.when === "string" ? task.when : "",
-        },
-      ];
+      const when = typeof task.when === "string" ? task.when : "";
+      return typeof task.lastDone === "string"
+        ? [{ name: task.name, when, lastDone: task.lastDone }]
+        : [{ name: task.name, when }];
     }
     return [];
   });

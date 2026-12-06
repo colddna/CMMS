@@ -15,6 +15,7 @@ import Animated, {
 import { scheduleOnRN } from "react-native-worklets";
 
 import type { Equipment } from "@/data/equipment";
+import { countDue } from "@/lib/due";
 
 // How far (in pixels) a card must be swiped, either way, to ask to delete.
 const SWIPE_THRESHOLD = 120;
@@ -93,9 +94,9 @@ export default function EquipmentCard({
   }
 
   const taskCount = taskCountLabel(item.tasks.length);
-  // Placeholder: tasks have no due dates yet, so every task counts as
-  // due. This will use real due dates once they're connected.
-  const tasksDue = tasksDueLabel(item.tasks.length);
+  // Due = its Daily / Weekly / Monthly / Yearly time has come round
+  // (see src/lib/due.ts).
+  const tasksDue = tasksDueLabel(countDue(item.tasks));
 
   return (
     <GestureDetector gesture={swipe}>

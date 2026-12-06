@@ -1,6 +1,7 @@
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 
 const RED = "#F87171";
+const AMBER = "#FCBA28";
 
 type ConfirmDialogProps = {
   title: string;
@@ -9,6 +10,9 @@ type ConfirmDialogProps = {
   cancelLabel: string;
   onConfirm: () => void;
   onCancel: () => void;
+  // "danger" (red, the default) for deleting; "positive" (amber) for
+  // good things like marking a task done.
+  tone?: "danger" | "positive";
 };
 
 // A yes/no pop-up for actions that can't be undone. The confirm button is
@@ -20,6 +24,7 @@ export default function ConfirmDialog({
   cancelLabel,
   onConfirm,
   onCancel,
+  tone = "danger",
 }: ConfirmDialogProps) {
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onCancel}>
@@ -47,6 +52,7 @@ export default function ConfirmDialog({
               accessibilityRole="button"
               style={({ pressed }) => [
                 styles.confirmButton,
+                tone === "positive" && styles.confirmPositive,
                 pressed && styles.pressed,
               ]}
             >
@@ -110,6 +116,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     borderRadius: 999,
     backgroundColor: RED,
+  },
+  confirmPositive: {
+    backgroundColor: AMBER,
   },
   confirmText: {
     fontSize: 15,

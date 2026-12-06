@@ -7,7 +7,10 @@ const HISTORY_STORAGE_KEY = "maintenanceHistory";
 export type HistoryEntry = {
   id: string;
   equipment: string;
+  // The task that was done (entries from "Mark as done" have one).
+  task?: string;
   status: string;
+  // When it happened, ready to show: "Dec 6, 2026, 9:41 AM".
   when: string;
 };
 
@@ -55,4 +58,22 @@ export async function saveHistory(entries: HistoryEntry[]) {
   } catch (error) {
     console.warn("Couldn't save the maintenance history:", error);
   }
+}
+
+// "Dec 6, 2026, 9:41 AM" in the phone's own language and clock style.
+export function formatTimestamp(date: Date) {
+  return date.toLocaleString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+// Adds an entry to the top of the history (newest first).
+export async function addHistoryEntry(entry: Omit<HistoryEntry, "id">) {
+  const entries = await loadHistory();
+  const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  await saveHistory([{ id, ...entry }, ...entries]);
 }
