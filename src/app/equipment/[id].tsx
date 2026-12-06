@@ -12,6 +12,8 @@ import {
   View,
 } from "react-native";
 
+import ConfirmDialog from "@/components/ConfirmDialog";
+import TaskRow from "@/components/TaskRow";
 import { findEquipment, type EquipmentStatus } from "@/data/equipment";
 import { loadAllTasks, saveTasks } from "@/lib/tasks";
 
@@ -45,6 +47,10 @@ export default function EquipmentDetailScreen() {
   const [hasLoaded, setHasLoaded] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
   const [newTask, setNewTask] = useState("");
+  // The task a swipe asked to delete (its place in the list), or null.
+  const [pendingDeleteIndex, setPendingDeleteIndex] = useState<number | null>(
+    null,
+  );
 
   const itemId = item?.id;
   useEffect(() => {
@@ -82,6 +88,15 @@ export default function EquipmentDetailScreen() {
   function cancelTask() {
     setNewTask("");
     setIsAdding(false);
+  }
+
+  // "Yes" on the pop-up: remove the task and save the shorter list.
+  function confirmDelete() {
+    if (pendingDeleteIndex === null || !itemId) return;
+    const updated = tasks.filter((_, index) => index !== pendingDeleteIndex);
+    setTasks(updated);
+    saveTasks(itemId, updated);
+    setPendingDeleteIndex(null);
   }
 
   if (!item) {
@@ -201,9 +216,12 @@ export default function EquipmentDetailScreen() {
 
         <View style={styles.taskList}>
           {tasks.map((task, index) => (
-            <View key={`${index}-${task}`} style={styles.taskCard}>
-              <Text style={styles.taskName}>{task}</Text>
-            </View>
+            <TaskRow
+              key={`${index}-${task}`}
+              name={task}
+              index={index}
+              onRequestDelete={setPendingDeleteIndex}
+            />
           ))}
           {tasks.length === 0 && (
             <Text style={styles.empty}>No tasks yet.</Text>
@@ -238,6 +256,17 @@ export default function EquipmentDetailScreen() {
           <Text style={styles.closeText}>Close Equipment</Text>
         </Pressable>
       </ScrollView>
+
+      {pendingDeleteIndex !== null && (
+        <ConfirmDialog
+          title="Delete this task?"
+          message={`"${tasks[pendingDeleteIndex]}" will be removed from ${item.title}.`}
+          confirmLabel="Yes"
+          cancelLabel="No"
+          onConfirm={confirmDelete}
+          onCancel={() => setPendingDeleteIndex(null)}
+        />
+      )}
     </KeyboardAvoidingView>
   );
 }
@@ -379,18 +408,6 @@ const styles = StyleSheet.create({
   taskList: {
     marginTop: 12,
     gap: 10,
-  },
-  taskCard: {
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    backgroundColor: "#1E1E1E",
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "#2C2C2C",
-  },
-  taskName: {
-    fontSize: 16,
-    color: "#F5F5F5",
   },
   empty: {
     fontSize: 15,
