@@ -72,16 +72,31 @@ const REMINDERS: Reminder[] = [
   },
 ];
 
-// Show reminders even while the app is open.
+// While the app is open, show a reminder only if the switch is on. A
+// reminder shouldn't still be scheduled once it's off, but this makes
+// sure one never shows if it is.
 if (!IS_WEB) {
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowBanner: true,
-      shouldShowList: true,
-      shouldPlaySound: true,
-      shouldSetBadge: false,
-    }),
+    handleNotification: async () => {
+      const on = await loadRemindersOn();
+      return {
+        shouldShowBanner: on,
+        shouldShowList: on,
+        shouldPlaySound: on,
+        shouldSetBadge: false,
+      };
+    },
   });
+}
+
+// Switching on and off and task changes all run one after another, so a
+// task saved just before switching off can't schedule a reminder after
+// the switch has cancelled them.
+let queue: Promise<unknown> = Promise.resolve();
+function inOrder<T>(job: () => Promise<T>): Promise<T> {
+  const result = queue.then(job);
+  queue = result.catch(() => undefined);
+  return result;
 }
 
 export async function loadRemindersOn(): Promise<boolean> {
@@ -151,51 +166,57 @@ export async function scheduleReminder(): Promise<string | null> {
 }
 
 // After tasks change: bring reminders up to date, if they're on.
-export async function updateReminders() {
-  if (IS_WEB || !(await loadRemindersOn())) return;
-  await scheduleReminder();
+export function updateReminders() {
+  return inOrder(async () => {
+    if (IS_WEB || !(await loadRemindersOn())) return;
+    await scheduleReminder();
+  });
 }
 
-// The Settings switch turned on. Asks for permission, and once it's
-// granted, schedules the reminders. Returns a message to show, if any.
-export async function turnRemindersOn(): Promise<{
+// The Settings switch turned on (after "Allow" on the pop-up). Asks the
+// phone for permission every time; if it was already given, the phone
+// answers straight away without showing its own prompt. Once permission
+// is granted, schedules the reminders. Returns a message to show, if any.
+export function turnRemindersOn(): Promise<{
   on: boolean;
   message: string | null;
 }> {
-  if (IS_WEB) {
+  return inOrder(async () => {
+    if (IS_WEB) {
+      await saveRemindersOn(true);
+      return { on: true, message: WEB_MESSAGE };
+    }
+    try {
+      const { granted, canAskAgain } =
+        await Notifications.requestPermissionsAsync();
+      if (!granted) {
+        return {
+          on: false,
+          message: canAskAgain
+            ? "Reminders need permission to send notifications."
+            : "Notifications are blocked for CMMS. Turn them on in your phone's settings.",
+        };
+      }
+    } catch (error) {
+      console.warn("Couldn't ask for notification permission:", error);
+      return { on: false, message: "Couldn't turn on reminders." };
+    }
     await saveRemindersOn(true);
-    return { on: true, message: WEB_MESSAGE };
-  }
-  try {
-    let { granted } = await Notifications.getPermissionsAsync();
-    if (!granted) {
-      ({ granted } = await Notifications.requestPermissionsAsync());
-    }
-    if (!granted) {
-      return {
-        on: false,
-        message: "Allow notifications for CMMS in your phone's settings.",
-      };
-    }
-  } catch (error) {
-    console.warn("Couldn't ask for notification permission:", error);
-    return { on: false, message: "Couldn't turn on reminders." };
-  }
-  await saveRemindersOn(true);
-  return { on: true, message: await scheduleReminder() };
+    return { on: true, message: await scheduleReminder() };
+  });
 }
 
-// The Settings switch turned off: cancel every reminder.
-export async function turnRemindersOff() {
-  await saveRemindersOn(false);
-  if (IS_WEB) return;
-  try {
-    await Promise.all(
-      REMINDERS.map((reminder) =>
-        Notifications.cancelScheduledNotificationAsync(reminder.id),
-      ),
-    );
-  } catch (error) {
-    console.warn("Couldn't cancel reminders:", error);
-  }
+// The Settings switch turned off: save "off" first (so nothing new gets
+// scheduled), then cancel every scheduled notification. All of them are
+// CMMS reminders, so nothing is left to go off.
+export function turnRemindersOff() {
+  return inOrder(async () => {
+    await saveRemindersOn(false);
+    if (IS_WEB) return;
+    try {
+      await Notifications.cancelAllScheduledNotificationsAsync();
+    } catch (error) {
+      console.warn("Couldn't cancel reminders:", error);
+    }
+  });
 }

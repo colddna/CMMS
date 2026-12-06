@@ -25,24 +25,34 @@ export default function SettingsScreen() {
   const [remindersOn, setRemindersOn] = useState(false);
   // Shown under the Reminders card, e.g. "Reminders work on your phone."
   const [reminderMessage, setReminderMessage] = useState<string | null>(null);
+  // The "Allow reminders?" pop-up is open.
+  const [isAskingReminders, setIsAskingReminders] = useState(false);
 
   // Show the switch the way it was left.
   useEffect(() => {
     loadRemindersOn().then(setRemindersOn);
   }, []);
 
-  // The Reminders switch. Turning it on asks for permission first, and
-  // stays off if it isn't given.
+  // The Reminders switch. Turning it on asks first (the pop-up), every
+  // time; turning it off cancels every reminder straight away.
   async function toggleReminders(on: boolean) {
-    setRemindersOn(on);
     setReminderMessage(null);
     if (on) {
-      const result = await turnRemindersOn();
-      setRemindersOn(result.on);
-      setReminderMessage(result.message);
+      setIsAskingReminders(true);
     } else {
+      setRemindersOn(false);
       await turnRemindersOff();
     }
+  }
+
+  // "Allow" on the pop-up: ask the phone for permission, then schedule.
+  // The switch stays off if permission isn't given.
+  async function allowReminders() {
+    setIsAskingReminders(false);
+    setRemindersOn(true);
+    const result = await turnRemindersOn();
+    setRemindersOn(result.on);
+    setReminderMessage(result.message);
   }
 
   // "Yes" on the pop-up: wipe everything.
@@ -121,6 +131,18 @@ export default function SettingsScreen() {
           <Text style={styles.deleteHint}>{deleteHint}</Text>
         </Pressable>
       </View>
+
+      {isAskingReminders && (
+        <ConfirmDialog
+          title="Allow reminders?"
+          message="CMMS will ask your phone for permission to send notifications, then remind you to check your daily, weekly, monthly and yearly tasks."
+          confirmLabel="Allow"
+          cancelLabel="Not now"
+          tone="positive"
+          onConfirm={allowReminders}
+          onCancel={() => setIsAskingReminders(false)}
+        />
+      )}
 
       {isConfirming && (
         <ConfirmDialog
