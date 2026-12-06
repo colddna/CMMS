@@ -1,60 +1,87 @@
-import { useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
+import {
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-type Frequency = "Daily" | "Weekly" | "Monthly";
+import { isDue } from "@/lib/due";
+import { loadEquipmentList } from "@/lib/equipmentList";
+import { loadAllTasks } from "@/lib/tasks";
 
+const AMBER = "#FCBA28";
+
+// One line of the schedule: a task and the equipment it belongs to.
 type ScheduledTask = {
-  id: string;
+  key: string;
+  equipmentId: string;
   equipment: string;
   task: string;
-  frequency: Frequency;
+  when: string;
+  due: boolean;
 };
 
-// Hard-coded for this scaffold; real schedules come later.
-const TASKS: ScheduledTask[] = [
-  {
-    id: "1",
-    equipment: "Air compressor",
-    task: "Drain tank",
-    frequency: "Daily",
-  },
-  {
-    id: "2",
-    equipment: "Forklift",
-    task: "Check tire pressure",
-    frequency: "Weekly",
-  },
-  {
-    id: "3",
-    equipment: "Conveyor belt",
-    task: "Lubricate rollers",
-    frequency: "Weekly",
-  },
-  {
-    id: "4",
-    equipment: "HVAC unit",
-    task: "Replace filter",
-    frequency: "Monthly",
-  },
-  { id: "5", equipment: "Generator", task: "Load test", frequency: "Monthly" },
-];
-
-const FILTERS = ["All", "Daily", "Weekly", "Monthly"] as const;
+const FILTERS = ["All", "Daily", "Weekly", "Monthly", "Yearly"] as const;
 type Filter = (typeof FILTERS)[number];
 
+// The running list of every maintenance task on every piece of
+// equipment. It's read-only: tasks are added and deleted on each
+// equipment's detail screen (tap a task here to go there).
 export default function ScheduleScreen() {
+  const router = useRouter();
+  const [tasks, setTasks] = useState<ScheduledTask[]>([]);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("All");
 
+  // Reload each time this tab is opened, so tasks added or deleted on a
+  // detail screen show up.
+  useFocusEffect(
+    useCallback(() => {
+      let isCurrent = true;
+      Promise.all([loadEquipmentList(), loadAllTasks()]).then(
+        ([equipment, savedTasks]) => {
+          if (!isCurrent) return;
+          const now = new Date();
+          setTasks(
+            equipment.flatMap((item) =>
+              (savedTasks[item.id] ?? item.tasks).map((task, index) => ({
+                key: `${item.id}-${index}`,
+                equipmentId: item.id,
+                equipment: item.title,
+                task: task.name,
+                when: task.when,
+                due: isDue(task, now),
+              })),
+            ),
+          );
+          setHasLoaded(true);
+        },
+      );
+      return () => {
+        isCurrent = false;
+      };
+    }, []),
+  );
+
   // Matches the chosen frequency and the typed text (equipment or task).
   const query = search.trim().toLowerCase();
-  const visibleTasks = TASKS.filter(
+  const visibleTasks = tasks.filter(
     (item) =>
-      (filter === "All" || item.frequency === filter) &&
+      (filter === "All" || item.when === filter) &&
       (item.equipment.toLowerCase().includes(query) ||
         item.task.toLowerCase().includes(query)),
   );
+
+  let emptyMessage = "No scheduled tasks match.";
+  if (tasks.length === 0) {
+    emptyMessage = "No maintenance tasks yet. Add them on an equipment page.";
+  }
 
   return (
     // No header above, so pad the top; the tab bar handles the bottom.
@@ -95,22 +122,56 @@ export default function ScheduleScreen() {
         ))}
       </View>
 
-      <View style={styles.list}>
-        {visibleTasks.map((item) => (
-          <View key={item.id} style={styles.row}>
+      <FlatList
+        data={visibleTasks}
+        keyExtractor={(item) => item.key}
+        renderItem={({ item }) => (
+          <Pressable
+            onPress={() =>
+              router.push({
+                pathname: "/equipment/[id]",
+                params: { id: item.equipmentId },
+              })
+            }
+            accessibilityRole="button"
+            accessibilityLabel={[
+              item.equipment,
+              item.task,
+              item.when,
+              item.due ? "due" : "",
+            ]
+              .filter(Boolean)
+              .join(", ")}
+            accessibilityHint="Opens this equipment"
+            style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+          >
             <View style={styles.rowText}>
               <Text style={styles.rowTitle}>{item.equipment}</Text>
               <Text style={styles.rowTask}>{item.task}</Text>
             </View>
-            <Text style={styles.frequency}>{item.frequency}</Text>
-          </View>
-        ))}
-        {visibleTasks.length === 0 && (
-          <Text style={styles.empty}>No scheduled tasks match.</Text>
+            <View style={styles.rowEnd}>
+              <Text style={styles.frequency}>{item.when || "Not set"}</Text>
+              {item.due && <Text style={styles.dueBadge}>Due</Text>}
+            </View>
+          </Pressable>
         )}
-      </View>
+        ItemSeparatorComponent={RowGap}
+        ListEmptyComponent={
+          hasLoaded ? (
+            <Text style={styles.empty}>{emptyMessage}</Text>
+          ) : undefined
+        }
+        style={styles.list}
+        contentContainerStyle={styles.listContent}
+        keyboardShouldPersistTaps="handled"
+      />
     </SafeAreaView>
   );
+}
+
+// Space between rows.
+function RowGap() {
+  return <View style={styles.gap} />;
 }
 
 const styles = StyleSheet.create({
@@ -139,19 +200,20 @@ const styles = StyleSheet.create({
   },
   filters: {
     flexDirection: "row",
+    flexWrap: "wrap",
     marginTop: 12,
     gap: 8,
   },
   chip: {
     paddingVertical: 8,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     borderRadius: 999,
     borderWidth: 1,
     borderColor: "#3A3A3A",
   },
   chipActive: {
-    backgroundColor: "#FCBA28",
-    borderColor: "#FCBA28",
+    backgroundColor: AMBER,
+    borderColor: AMBER,
   },
   chipText: {
     fontSize: 14,
@@ -162,8 +224,14 @@ const styles = StyleSheet.create({
     color: "#121212",
   },
   list: {
+    flex: 1,
     marginTop: 20,
-    gap: 12,
+  },
+  listContent: {
+    paddingBottom: 24,
+  },
+  gap: {
+    height: 12,
   },
   row: {
     flexDirection: "row",
@@ -188,10 +256,24 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: "#A3A3A3",
   },
+  rowEnd: {
+    alignItems: "flex-end",
+    gap: 6,
+  },
   frequency: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#FCBA28",
+    color: AMBER,
+  },
+  dueBadge: {
+    paddingVertical: 2,
+    paddingHorizontal: 8,
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#121212",
+    backgroundColor: AMBER,
+    borderRadius: 999,
+    overflow: "hidden",
   },
   empty: {
     marginTop: 12,
