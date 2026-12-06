@@ -1,5 +1,5 @@
 import { Stack, useLocalSearchParams, useRouter, type Href } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Image,
   KeyboardAvoidingView,
@@ -13,6 +13,7 @@ import {
 } from "react-native";
 
 import { findEquipment, type EquipmentStatus } from "@/data/equipment";
+import { loadAllTasks, saveTasks } from "@/lib/tasks";
 
 const AMBER = "#FCBA28";
 
@@ -37,10 +38,29 @@ export default function EquipmentDetailScreen() {
   const router = useRouter();
   const item = findEquipment(id);
 
-  // Tasks added here live in memory only for now (lost when leaving).
+  // Starts with the demo tasks, then switches to the saved list (if any)
+  // once it has loaded from AsyncStorage.
   const [tasks, setTasks] = useState(item?.tasks ?? []);
+  // Adding waits for the load, so a new task can't replace saved ones.
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
   const [newTask, setNewTask] = useState("");
+
+  const itemId = item?.id;
+  useEffect(() => {
+    if (!itemId) return;
+    // Ignore a load that finishes after leaving this screen.
+    let isCurrent = true;
+    loadAllTasks().then((saved) => {
+      if (!isCurrent) return;
+      const savedTasks = saved[itemId];
+      if (savedTasks) setTasks(savedTasks);
+      setHasLoaded(true);
+    });
+    return () => {
+      isCurrent = false;
+    };
+  }, [itemId]);
 
   // Back to the list. Opened straight from a link (web), there's no
   // screen to go back to, so go to the home tab instead.
@@ -51,8 +71,10 @@ export default function EquipmentDetailScreen() {
 
   function saveTask() {
     const name = newTask.trim();
-    if (name === "") return;
-    setTasks((current) => [...current, name]);
+    if (name === "" || !itemId) return;
+    const updated = [...tasks, name];
+    setTasks(updated);
+    saveTasks(itemId, updated);
     setNewTask("");
     setIsAdding(false);
   }
@@ -124,9 +146,11 @@ export default function EquipmentDetailScreen() {
           {!isAdding && (
             <Pressable
               onPress={() => setIsAdding(true)}
+              disabled={!hasLoaded}
               accessibilityRole="button"
               style={({ pressed }) => [
                 styles.addButton,
+                !hasLoaded && styles.disabled,
                 pressed && styles.pressed,
               ]}
             >

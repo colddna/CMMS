@@ -1,5 +1,5 @@
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
 import {
   FlatList,
   Image,
@@ -11,6 +11,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { EQUIPMENT, type Equipment } from "@/data/equipment";
+import { loadAllTasks } from "@/lib/tasks";
 
 // Placeholder picture for every row until each has its own icon.
 const PLACEHOLDER_IMAGE = require("@/assets/images/icon.png");
@@ -21,8 +22,28 @@ function tasksDueLabel(count: number) {
 }
 
 export default function HomeScreen() {
-  const [equipment] = useState(EQUIPMENT);
+  const [equipment, setEquipment] = useState(EQUIPMENT);
   const router = useRouter();
+
+  // Each time this tab comes into view (e.g. back from a detail screen),
+  // swap in any saved task lists so the cards show the latest tasks.
+  useFocusEffect(
+    useCallback(() => {
+      let isCurrent = true;
+      loadAllTasks().then((saved) => {
+        if (!isCurrent) return;
+        setEquipment(
+          EQUIPMENT.map((item) => ({
+            ...item,
+            tasks: saved[item.id] ?? item.tasks,
+          })),
+        );
+      });
+      return () => {
+        isCurrent = false;
+      };
+    }, []),
+  );
 
   // Open the detail screen for one card.
   function openEquipment(id: string) {
