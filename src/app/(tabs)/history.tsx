@@ -1,33 +1,118 @@
-import { StyleSheet, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-// Placeholder rows: each piece of equipment and its latest status.
-const HISTORY = [
-  { id: "1", equipment: "Air compressor", status: "Cleaned", when: "Today" },
-  { id: "2", equipment: "Forklift", status: "Checked", when: "Yesterday" },
-  { id: "3", equipment: "Conveyor belt", status: "Lubed", when: "2 days ago" },
-  { id: "4", equipment: "HVAC unit", status: "Cleaned", when: "Last week" },
-];
+import ConfirmDialog from "@/components/ConfirmDialog";
+import HistoryRow from "@/components/HistoryRow";
+import { loadHistory, saveHistory, type HistoryEntry } from "@/lib/history";
+
+const RED = "#F87171";
 
 export default function HistoryScreen() {
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [hasLoaded, setHasLoaded] = useState(false);
+  // The entry a swipe asked to delete, or null.
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [isConfirmingClear, setIsConfirmingClear] = useState(false);
+
+  useEffect(() => {
+    // Ignore a load that finishes after leaving this screen.
+    let isCurrent = true;
+    loadHistory().then((entries) => {
+      if (!isCurrent) return;
+      setHistory(entries);
+      setHasLoaded(true);
+    });
+    return () => {
+      isCurrent = false;
+    };
+  }, []);
+
+  // "Yes" on the delete pop-up: remove one entry.
+  function confirmDelete() {
+    if (pendingDeleteId === null) return;
+    const updated = history.filter((entry) => entry.id !== pendingDeleteId);
+    setHistory(updated);
+    saveHistory(updated);
+    setPendingDeleteId(null);
+  }
+
+  // "Yes" on the Clear all pop-up: empty the history (this page only).
+  function confirmClear() {
+    setHistory([]);
+    saveHistory([]);
+    setIsConfirmingClear(false);
+  }
+
+  const pendingEntry = history.find((entry) => entry.id === pendingDeleteId);
+  const canClear = hasLoaded && history.length > 0;
+
   return (
     // No header above, so pad the top; the tab bar handles the bottom.
     <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
+      <View style={styles.topBar}>
+        <Pressable
+          onPress={() => setIsConfirmingClear(true)}
+          disabled={!canClear}
+          accessibilityRole="button"
+          accessibilityLabel="Clear all maintenance history"
+          accessibilityState={{ disabled: !canClear }}
+          style={({ pressed }) => [
+            styles.clearButton,
+            !canClear && styles.disabled,
+            pressed && styles.pressed,
+          ]}
+        >
+          <Text style={styles.clearText}>Clear all</Text>
+        </Pressable>
+      </View>
+
       <Text style={styles.title}>Maintenance History</Text>
 
-      <View style={styles.list}>
-        {HISTORY.map((item) => (
-          <View key={item.id} style={styles.row}>
-            <View style={styles.rowText}>
-              <Text style={styles.rowTitle}>{item.equipment}</Text>
-              <Text style={styles.when}>{item.when}</Text>
-            </View>
-            <Text style={styles.status}>{item.status}</Text>
-          </View>
-        ))}
-      </View>
+      <FlatList
+        data={history}
+        keyExtractor={(entry) => entry.id}
+        renderItem={({ item }) => (
+          <HistoryRow entry={item} onRequestDelete={setPendingDeleteId} />
+        )}
+        ItemSeparatorComponent={RowGap}
+        ListEmptyComponent={
+          hasLoaded ? (
+            <Text style={styles.empty}>No maintenance history.</Text>
+          ) : undefined
+        }
+        style={styles.list}
+        contentContainerStyle={styles.listContent}
+      />
+
+      {pendingEntry && (
+        <ConfirmDialog
+          title="Delete this entry?"
+          message={`${pendingEntry.equipment} (${pendingEntry.status}, ${pendingEntry.when}) will be removed from the history.`}
+          confirmLabel="Yes"
+          cancelLabel="No"
+          onConfirm={confirmDelete}
+          onCancel={() => setPendingDeleteId(null)}
+        />
+      )}
+
+      {isConfirmingClear && (
+        <ConfirmDialog
+          title="Clear all history?"
+          message="Every entry on this page will be removed. Your equipment and tasks won't change."
+          confirmLabel="Yes"
+          cancelLabel="No"
+          onConfirm={confirmClear}
+          onCancel={() => setIsConfirmingClear(false)}
+        />
+      )}
     </SafeAreaView>
   );
+}
+
+// Space between cards.
+function RowGap() {
+  return <View style={styles.gap} />;
 }
 
 const styles = StyleSheet.create({
@@ -35,50 +120,50 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "#121212",
     paddingHorizontal: 20,
-    paddingTop: 24,
+    paddingTop: 12,
+  },
+  topBar: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+  },
+  clearButton: {
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    backgroundColor: RED,
+  },
+  clearText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#121212",
   },
   title: {
+    marginTop: 8,
     fontSize: 34,
     fontWeight: "700",
     color: "#F5F5F5",
     textAlign: "center",
   },
   list: {
-    marginTop: 28,
-    gap: 12,
-  },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    backgroundColor: "#1E1E1E",
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "#2C2C2C",
-  },
-  rowText: {
     flex: 1,
-    marginRight: 12,
+    marginTop: 28,
   },
-  rowTitle: {
-    fontSize: 17,
-    color: "#F5F5F5",
+  listContent: {
+    paddingBottom: 24,
   },
-  when: {
-    marginTop: 2,
-    fontSize: 14,
-    color: "#A3A3A3",
+  gap: {
+    height: 12,
   },
-  status: {
-    paddingVertical: 4,
-    paddingHorizontal: 10,
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#4ADE80",
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: "#4ADE80",
-    overflow: "hidden",
+  empty: {
+    marginTop: 12,
+    fontSize: 15,
+    color: "#737373",
+    textAlign: "center",
+  },
+  disabled: {
+    opacity: 0.4,
+  },
+  pressed: {
+    opacity: 0.6,
   },
 });
