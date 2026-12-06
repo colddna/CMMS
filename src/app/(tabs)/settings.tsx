@@ -1,18 +1,34 @@
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
+import TimePicker from "@/components/TimePicker";
 import { deleteAllData } from "@/lib/deleteAll";
 import {
+  formatTime,
+  loadReminderTimes,
   loadRemindersOn,
+  REMINDER_SLOTS,
+  saveReminderTime,
   turnRemindersOff,
   turnRemindersOn,
+  type ReminderTime,
+  type ReminderTimes,
+  type Repeat,
 } from "@/lib/reminders";
 
 const RED = "#F87171";
 const GREEN = "#22C55E";
+const AMBER = "#FCBA28";
 
 // A row that only shows a value; nothing to tap.
 const ABOUT = { label: "About", value: "CMMS 1.0.0" };
@@ -28,10 +44,25 @@ export default function SettingsScreen() {
   // The "Allow reminders?" pop-up is open.
   const [isAskingReminders, setIsAskingReminders] = useState(false);
 
-  // Show the switch the way it was left.
+  // Each reminder's time; null until loaded.
+  const [times, setTimes] = useState<ReminderTimes | null>(null);
+  // The reminder whose time is being picked, or null.
+  const [editing, setEditing] = useState<Repeat | null>(null);
+
+  // Show the switch and times the way they were left.
   useEffect(() => {
     loadRemindersOn().then(setRemindersOn);
+    loadReminderTimes().then(setTimes);
   }, []);
+
+  // "Save" in the time picker: show the new time straight away, then save
+  // it (which moves that reminder to the new time, if reminders are on).
+  function saveTime(time: ReminderTime) {
+    if (editing === null || times === null) return;
+    setTimes({ ...times, [editing]: time });
+    saveReminderTime(editing, time);
+    setEditing(null);
+  }
 
   // The Reminders switch. Turning it on asks first (the pop-up), every
   // time; turning it off cancels every reminder straight away.
@@ -73,7 +104,8 @@ export default function SettingsScreen() {
     <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
       <Text style={styles.title}>Settings</Text>
 
-      <View style={styles.list}>
+      {/* Scrolls if the cards don't fit (small phones). */}
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.list}>
         {/* Opens the Contact screen, like tapping an equipment card. */}
         <Pressable
           onPress={() => router.push("/contact")}
@@ -85,21 +117,47 @@ export default function SettingsScreen() {
           <Text style={styles.chevron}>›</Text>
         </Pressable>
 
-        {/* Reminders: "Off"/"On", then a switch that's green when on. */}
+        {/* Reminders: "Off"/"On", then a switch that's green when on.
+            Underneath, the time each reminder goes off; tap to change. */}
         <View>
-          <View style={styles.row}>
-            <Text style={styles.rowTitle}>Reminders</Text>
-            <Text style={[styles.value, remindersOn && styles.valueOn]}>
-              {remindersOn ? "On" : "Off"}
-            </Text>
-            <Switch
-              value={remindersOn}
-              onValueChange={toggleReminders}
-              trackColor={{ false: "#3A3A3A", true: GREEN }}
-              thumbColor="#F5F5F5"
-              accessibilityLabel="Reminders"
-              style={styles.switch}
-            />
+          <View style={styles.reminderCard}>
+            <View style={styles.reminderHeader}>
+              <Text style={styles.rowTitle}>Reminders</Text>
+              <Text style={[styles.value, remindersOn && styles.valueOn]}>
+                {remindersOn ? "On" : "Off"}
+              </Text>
+              <Switch
+                value={remindersOn}
+                onValueChange={toggleReminders}
+                trackColor={{ false: "#3A3A3A", true: GREEN }}
+                thumbColor="#F5F5F5"
+                accessibilityLabel="Reminders"
+                style={styles.switch}
+              />
+            </View>
+            {times !== null &&
+              REMINDER_SLOTS.map(({ when, day }) => (
+                <Pressable
+                  key={when}
+                  onPress={() => setEditing(when)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${when} reminder, ${day} at ${formatTime(times[when])}`}
+                  accessibilityHint="Change the time"
+                  style={({ pressed }) => [
+                    styles.timeRow,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <View style={styles.timeText}>
+                    <Text style={styles.timeWhen}>{when}</Text>
+                    <Text style={styles.timeDay}>{day}</Text>
+                  </View>
+                  <Text style={styles.timeValue}>
+                    {formatTime(times[when])}
+                  </Text>
+                  <Text style={styles.chevron}>›</Text>
+                </Pressable>
+              ))}
           </View>
           {reminderMessage !== null && (
             <Text style={styles.reminderMessage}>{reminderMessage}</Text>
@@ -130,7 +188,17 @@ export default function SettingsScreen() {
           <Text style={styles.deleteTitle}>Delete all</Text>
           <Text style={styles.deleteHint}>{deleteHint}</Text>
         </Pressable>
-      </View>
+      </ScrollView>
+
+      {editing !== null && times !== null && (
+        <TimePicker
+          title={`${editing} reminder`}
+          day={REMINDER_SLOTS.find((slot) => slot.when === editing)?.day ?? ""}
+          initial={times[editing]}
+          onSave={saveTime}
+          onCancel={() => setEditing(null)}
+        />
+      )}
 
       {isAskingReminders && (
         <ConfirmDialog
@@ -171,9 +239,12 @@ const styles = StyleSheet.create({
     color: "#F5F5F5",
     textAlign: "center",
   },
-  list: {
+  scroll: {
     marginTop: 28,
+  },
+  list: {
     gap: 12,
+    paddingBottom: 24,
   },
   row: {
     flexDirection: "row",
@@ -199,6 +270,43 @@ const styles = StyleSheet.create({
   chevron: {
     fontSize: 22,
     color: "#A3A3A3",
+  },
+  // The Reminders card: the switch row, then one row per reminder time.
+  reminderCard: {
+    backgroundColor: "#1E1E1E",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#2C2C2C",
+    paddingHorizontal: 16,
+  },
+  reminderHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 14,
+  },
+  timeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderTopColor: "#2C2C2C",
+  },
+  timeText: {
+    flex: 1,
+  },
+  timeWhen: {
+    fontSize: 15,
+    color: "#F5F5F5",
+  },
+  timeDay: {
+    fontSize: 12,
+    color: "#737373",
+  },
+  timeValue: {
+    marginRight: 10,
+    fontSize: 15,
+    fontWeight: "600",
+    color: AMBER,
   },
   valueOn: {
     color: GREEN,
