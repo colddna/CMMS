@@ -48,3 +48,17 @@ export function saveTasks(equipmentId: string, tasks: string[]) {
   });
   return saveQueue;
 }
+
+// Forgets one piece of equipment's tasks (used when it's deleted).
+export function removeTasks(equipmentId: string) {
+  saveQueue = saveQueue.then(async () => {
+    try {
+      const all = await loadAllTasks();
+      delete all[equipmentId];
+      await AsyncStorage.setItem(TASKS_STORAGE_KEY, JSON.stringify(all));
+    } catch (error) {
+      console.warn("Couldn't remove tasks:", error);
+    }
+  });
+  return saveQueue;
+}
