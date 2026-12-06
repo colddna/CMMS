@@ -2,6 +2,8 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import {
   FlatList,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -84,88 +86,95 @@ export default function ScheduleScreen() {
   }
 
   return (
-    // No header above, so pad the top; the tab bar handles the bottom.
-    <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
-      <Text style={styles.title}>Maintenance schedule</Text>
+    // The filter box brings up the keyboard; this shrinks the screen to
+    // fit above it, so the list can still scroll into view.
+    <KeyboardAvoidingView
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      style={styles.keyboard}
+    >
+      {/* No header above, so pad the top; the tab bar handles the bottom. */}
+      <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
+        <Text style={styles.title}>Maintenance schedule</Text>
 
-      <TextInput
-        value={search}
-        onChangeText={setSearch}
-        placeholder="Filter by equipment or task"
-        placeholderTextColor="#737373"
-        accessibilityLabel="Filter schedule"
-        style={styles.search}
-      />
+        <TextInput
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Filter by equipment or task"
+          placeholderTextColor="#737373"
+          accessibilityLabel="Filter schedule"
+          style={styles.search}
+        />
 
-      <View style={styles.filters}>
-        {FILTERS.map((option) => (
-          <Pressable
-            key={option}
-            onPress={() => setFilter(option)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: filter === option }}
-            style={({ pressed }) => [
-              styles.chip,
-              filter === option && styles.chipActive,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text
-              style={[
-                styles.chipText,
-                filter === option && styles.chipTextActive,
+        <View style={styles.filters}>
+          {FILTERS.map((option) => (
+            <Pressable
+              key={option}
+              onPress={() => setFilter(option)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: filter === option }}
+              style={({ pressed }) => [
+                styles.chip,
+                filter === option && styles.chipActive,
+                pressed && styles.pressed,
               ]}
             >
-              {option}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+              <Text
+                style={[
+                  styles.chipText,
+                  filter === option && styles.chipTextActive,
+                ]}
+              >
+                {option}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
 
-      <FlatList
-        data={visibleTasks}
-        keyExtractor={(item) => item.key}
-        renderItem={({ item }) => (
-          <Pressable
-            onPress={() =>
-              router.push({
-                pathname: "/equipment/[id]",
-                params: { id: item.equipmentId },
-              })
-            }
-            accessibilityRole="button"
-            accessibilityLabel={[
-              item.equipment,
-              item.task,
-              item.when,
-              item.due ? "due" : "",
-            ]
-              .filter(Boolean)
-              .join(", ")}
-            accessibilityHint="Opens this equipment"
-            style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-          >
-            <View style={styles.rowText}>
-              <Text style={styles.rowTitle}>{item.equipment}</Text>
-              <Text style={styles.rowTask}>{item.task}</Text>
-            </View>
-            <View style={styles.rowEnd}>
-              <Text style={styles.frequency}>{item.when || "Not set"}</Text>
-              {item.due && <Text style={styles.dueBadge}>Due</Text>}
-            </View>
-          </Pressable>
-        )}
-        ItemSeparatorComponent={RowGap}
-        ListEmptyComponent={
-          hasLoaded ? (
-            <Text style={styles.empty}>{emptyMessage}</Text>
-          ) : undefined
-        }
-        style={styles.list}
-        contentContainerStyle={styles.listContent}
-        keyboardShouldPersistTaps="handled"
-      />
-    </SafeAreaView>
+        <FlatList
+          data={visibleTasks}
+          keyExtractor={(item) => item.key}
+          renderItem={({ item }) => (
+            <Pressable
+              onPress={() =>
+                router.push({
+                  pathname: "/equipment/[id]",
+                  params: { id: item.equipmentId },
+                })
+              }
+              accessibilityRole="button"
+              accessibilityLabel={[
+                item.equipment,
+                item.task,
+                item.when,
+                item.due ? "due" : "",
+              ]
+                .filter(Boolean)
+                .join(", ")}
+              accessibilityHint="Opens this equipment"
+              style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+            >
+              <View style={styles.rowText}>
+                <Text style={styles.rowTitle}>{item.equipment}</Text>
+                <Text style={styles.rowTask}>{item.task}</Text>
+              </View>
+              <View style={styles.rowEnd}>
+                <Text style={styles.frequency}>{item.when || "Not set"}</Text>
+                {item.due && <Text style={styles.dueBadge}>Due</Text>}
+              </View>
+            </Pressable>
+          )}
+          ItemSeparatorComponent={RowGap}
+          ListEmptyComponent={
+            hasLoaded ? (
+              <Text style={styles.empty}>{emptyMessage}</Text>
+            ) : undefined
+          }
+          style={styles.list}
+          contentContainerStyle={styles.listContent}
+          keyboardShouldPersistTaps="handled"
+        />
+      </SafeAreaView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -175,6 +184,9 @@ function RowGap() {
 }
 
 const styles = StyleSheet.create({
+  keyboard: {
+    flex: 1,
+  },
   container: {
     flex: 1,
     backgroundColor: "#121212",
