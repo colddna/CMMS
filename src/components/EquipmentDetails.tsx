@@ -28,7 +28,7 @@ function fieldsOf(item: Equipment): EquipmentFields {
 }
 
 // Newly added equipment has only a name, so its card opens ready to edit.
-function isBlank(item: Equipment) {
+export function isBlank(item: Equipment) {
   return (
     item.identifier === "" && item.serialNumber === "" && item.location === ""
   );

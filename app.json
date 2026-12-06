@@ -26,6 +26,13 @@
     "plugins": [
       "expo-router",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "CMMS uses your photos so you can add a picture of your equipment.",
+          "cameraPermission": "CMMS uses the camera so you can take a picture of your equipment."
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#208AEF",

@@ -112,7 +112,7 @@ export default function EquipmentCard({
           style={({ pressed }) => [styles.cardMain, pressed && styles.pressed]}
         >
           <Image
-            source={PLACEHOLDER_IMAGE}
+            source={item.photoUri ? { uri: item.photoUri } : PLACEHOLDER_IMAGE}
             style={styles.cardImage}
             accessibilityIgnoresInvertColors
           />

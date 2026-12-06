@@ -14,8 +14,10 @@ import {
 
 import ConfirmDialog from "@/components/ConfirmDialog";
 import EquipmentDetails, {
+  isBlank,
   type EquipmentFields,
 } from "@/components/EquipmentDetails";
+import PhotoPrompt from "@/components/PhotoPrompt";
 import TaskRow from "@/components/TaskRow";
 import type { Equipment } from "@/data/equipment";
 import { loadEquipmentList, updateEquipment } from "@/lib/equipmentList";
@@ -49,6 +51,7 @@ export default function EquipmentDetailScreen() {
   const [hasLoaded, setHasLoaded] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
   const [newTask, setNewTask] = useState("");
+  const [isPhotoPromptOpen, setIsPhotoPromptOpen] = useState(false);
   // The task a swipe asked to delete (its place in the list), or null.
   const [pendingDeleteIndex, setPendingDeleteIndex] = useState<number | null>(
     null,
@@ -75,10 +78,19 @@ export default function EquipmentDetailScreen() {
     };
   }, [id]);
 
-  // "Save details" on the details card.
+  // "Save details" on the details card. Saving a new piece of
+  // equipment for the first time offers to add its photo.
   function saveDetails(fields: EquipmentFields) {
     if (!item) return;
     const updated = { ...item, ...fields };
+    setItem(updated);
+    updateEquipment(updated);
+    if (isBlank(item) && !item.photoUri) setIsPhotoPromptOpen(true);
+  }
+
+  function savePhoto(uri: string) {
+    if (!item) return;
+    const updated = { ...item, photoUri: uri };
     setItem(updated);
     updateEquipment(updated);
   }
@@ -152,11 +164,25 @@ export default function EquipmentDetailScreen() {
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
-        <Image
-          source={PLACEHOLDER_IMAGE}
-          style={styles.image}
-          accessibilityIgnoresInvertColors
-        />
+        {/* Tap the picture to add or change the photo. */}
+        <Pressable
+          onPress={() => setIsPhotoPromptOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel={item.photoUri ? "Change photo" : "Add photo"}
+          style={({ pressed }) => [
+            styles.photoButton,
+            pressed && styles.pressed,
+          ]}
+        >
+          <Image
+            source={item.photoUri ? { uri: item.photoUri } : PLACEHOLDER_IMAGE}
+            style={styles.image}
+            accessibilityIgnoresInvertColors
+          />
+          <Text style={styles.photoLabel}>
+            {item.photoUri ? "Change photo" : "Add photo"}
+          </Text>
+        </Pressable>
         <Text style={styles.title}>{item.title}</Text>
 
         <EquipmentDetails item={item} onSave={saveDetails} />
@@ -262,6 +288,14 @@ export default function EquipmentDetailScreen() {
         </Pressable>
       </ScrollView>
 
+      {isPhotoPromptOpen && (
+        <PhotoPrompt
+          equipmentName={item.title}
+          onPhoto={savePhoto}
+          onClose={() => setIsPhotoPromptOpen(false)}
+        />
+      )}
+
       {pendingDeleteIndex !== null && (
         <ConfirmDialog
           title="Delete this task?"
@@ -284,6 +318,16 @@ const styles = StyleSheet.create({
   content: {
     padding: 20,
     paddingBottom: 40,
+  },
+  photoButton: {
+    alignSelf: "center",
+    alignItems: "center",
+  },
+  photoLabel: {
+    marginTop: 8,
+    fontSize: 14,
+    fontWeight: "600",
+    color: AMBER,
   },
   image: {
     alignSelf: "center",

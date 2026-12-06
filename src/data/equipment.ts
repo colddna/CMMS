@@ -12,6 +12,8 @@ export type Equipment = {
   location: string;
   status: EquipmentStatus;
   tasks: string[];
+  // The equipment's photo, once one is taken or chosen.
+  photoUri?: string;
 };
 
 export const EQUIPMENT: Equipment[] = [
