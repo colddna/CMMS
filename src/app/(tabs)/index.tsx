@@ -1,26 +1,21 @@
+import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-type Section = {
-  id: string;
-  title: string;
-  completedToday: boolean;
-};
-
-// Hard-coded for this scaffold; real data comes later.
-const INITIAL_SECTIONS: Section[] = [
-  { id: "equipment", title: "Equipment", completedToday: false },
-  { id: "schedule", title: "Schedule", completedToday: false },
-  { id: "history", title: "History", completedToday: false },
-  { id: "settings", title: "Settings", completedToday: false },
-];
+import { EQUIPMENT } from "@/data/equipment";
 
 // Placeholder picture for every row until each has its own icon.
 const PLACEHOLDER_IMAGE = require("@/assets/images/icon.png");
 
 export default function HomeScreen() {
-  const [sections] = useState(INITIAL_SECTIONS);
+  const [sections] = useState(EQUIPMENT);
+  const router = useRouter();
+
+  // Open the detail screen for one card.
+  function openEquipment(id: string) {
+    router.push({ pathname: "/equipment/[id]", params: { id } });
+  }
 
   return (
     // No header above, so pad the top; the tab bar handles the bottom.
@@ -36,6 +31,7 @@ export default function HomeScreen() {
           // sit side by side (a button can't go inside a button).
           <View key={section.id} style={styles.card}>
             <Pressable
+              onPress={() => openEquipment(section.id)}
               accessibilityRole="button"
               style={({ pressed }) => [
                 styles.cardMain,
@@ -50,6 +46,7 @@ export default function HomeScreen() {
               <Text style={styles.cardTitle}>{section.title}</Text>
             </Pressable>
             <Pressable
+              onPress={() => openEquipment(section.id)}
               accessibilityRole="button"
               accessibilityLabel={`Open ${section.title}`}
               hitSlop={8}
