@@ -99,94 +99,99 @@ export default function HomeScreen() {
   }
 
   return (
-    // No header above, so pad the top; the tab bar handles the bottom.
-    <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
-      <Text style={styles.title}>My Equipment</Text>
-      <Text style={styles.subtitle}>
-        Keeping you on track and your equipment.
-      </Text>
+    <KeyboardAvoidingView
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      style={{ flex: 1 }}
+    >
+      {/* No header above, so pad the top; the tab bar handles the bottom. */}
+      <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
+        <Text style={styles.title}>My Equipment</Text>
+        <Text style={styles.subtitle}>
+          Keeping you on track and your equipment.
+        </Text>
 
-      <KeyboardAvoidingView
-        style={styles.list}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
-        <FlatList
-          data={equipment}
-          keyExtractor={(item) => item.id}
-          renderItem={renderCard}
-          ItemSeparatorComponent={CardGap}
-          ListEmptyComponent={
-            <Text style={styles.empty}>No equipment yet.</Text>
-          }
-          ListFooterComponent={
-            isAdding ? (
-              <View style={styles.addForm}>
-                <TextInput
-                  value={newName}
-                  onChangeText={setNewName}
-                  onSubmitEditing={addEquipment}
-                  placeholder="Equipment name, e.g. Drill press"
-                  placeholderTextColor="#737373"
-                  accessibilityLabel="New equipment name"
-                  autoFocus
-                  returnKeyType="done"
-                  style={styles.input}
-                />
-                <View style={styles.formButtons}>
-                  <Pressable
-                    onPress={cancelAdd}
-                    accessibilityRole="button"
-                    style={({ pressed }) => [
-                      styles.cancelButton,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <Text style={styles.cancelText}>Cancel</Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={addEquipment}
-                    disabled={newName.trim() === ""}
-                    accessibilityRole="button"
-                    style={({ pressed }) => [
-                      styles.saveButton,
-                      newName.trim() === "" && styles.disabled,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <Text style={styles.saveText}>Add</Text>
-                  </Pressable>
+        <KeyboardAvoidingView
+          style={styles.list}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+        >
+          <FlatList
+            data={equipment}
+            keyExtractor={(item) => item.id}
+            renderItem={renderCard}
+            ItemSeparatorComponent={CardGap}
+            ListEmptyComponent={
+              <Text style={styles.empty}>No equipment yet.</Text>
+            }
+            ListFooterComponent={
+              isAdding ? (
+                <View style={styles.addForm}>
+                  <TextInput
+                    value={newName}
+                    onChangeText={setNewName}
+                    onSubmitEditing={addEquipment}
+                    placeholder="Equipment name, e.g. Drill press"
+                    placeholderTextColor="#737373"
+                    accessibilityLabel="New equipment name"
+                    autoFocus
+                    returnKeyType="done"
+                    style={styles.input}
+                  />
+                  <View style={styles.formButtons}>
+                    <Pressable
+                      onPress={cancelAdd}
+                      accessibilityRole="button"
+                      style={({ pressed }) => [
+                        styles.cancelButton,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Text style={styles.cancelText}>Cancel</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={addEquipment}
+                      disabled={newName.trim() === ""}
+                      accessibilityRole="button"
+                      style={({ pressed }) => [
+                        styles.saveButton,
+                        newName.trim() === "" && styles.disabled,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Text style={styles.saveText}>Add</Text>
+                    </Pressable>
+                  </View>
                 </View>
-              </View>
-            ) : (
-              <Pressable
-                onPress={() => setIsAdding(true)}
-                accessibilityRole="button"
-                style={({ pressed }) => [
-                  styles.addButton,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text style={styles.addText}>+ Add equipment</Text>
-              </Pressable>
-            )
-          }
-          keyboardShouldPersistTaps="handled"
-          style={styles.flatList}
-          contentContainerStyle={styles.listContent}
-        />
-      </KeyboardAvoidingView>
+              ) : (
+                <Pressable
+                  onPress={() => setIsAdding(true)}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    styles.addButton,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text style={styles.addText}>+ Add equipment</Text>
+                </Pressable>
+              )
+            }
+            keyboardShouldPersistTaps="handled"
+            style={styles.flatList}
+            contentContainerStyle={styles.listContent}
+          />
+        </KeyboardAvoidingView>
 
-      {pendingItem && (
-        <ConfirmDialog
-          title={`Remove ${pendingItem.title}?`}
-          message="This will remove the equipment."
-          confirmLabel="Yes"
-          cancelLabel="No"
-          onConfirm={confirmDelete}
-          onCancel={() => setPendingDeleteId(null)}
-        />
-      )}
-    </SafeAreaView>
+        {pendingItem && (
+          <ConfirmDialog
+            title={`Remove ${pendingItem.title}?`}
+            message="This will remove the equipment."
+            confirmLabel="Yes"
+            cancelLabel="No"
+            onConfirm={confirmDelete}
+            onCancel={() => setPendingDeleteId(null)}
+          />
+        )}
+      </SafeAreaView>
+    </KeyboardAvoidingView>
   );
 }
 
