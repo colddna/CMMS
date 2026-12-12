@@ -76,6 +76,48 @@ export async function logIn(email: string, password: string): Promise<string> {
   return body.token;
 }
 
+// Creates an account (the server answers 201 with { id, email, name }).
+// It doesn't return a token, so the user logs in afterwards. A 409 means
+// the email is taken; other errors (400 for bad input, 429 for too many
+// tries) are thrown with the server's message.
+export async function signUp(
+  name: string,
+  email: string,
+  password: string,
+): Promise<void> {
+  const response = await request("/signup", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, email, password }),
+  });
+  if (response.status === 409) {
+    throw new Error("An account with that email already exists.");
+  }
+  if (!response.ok) throw new Error(await errorMessage(response));
+}
+
+// The same checks POST /signup makes, with the same messages, so most
+// mistakes are caught before sending. Returns the problem, or null.
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const MIN_PASSWORD = 8;
+
+export function checkSignUp(
+  name: string,
+  email: string,
+  password: string,
+): string | null {
+  if (!name.trim() || !email.trim() || !password) {
+    return "Email, password, and name are required";
+  }
+  if (!EMAIL_PATTERN.test(email.trim().toLowerCase())) {
+    return "Email must be a valid email address";
+  }
+  if (password.length < MIN_PASSWORD) {
+    return `Password must be at least ${MIN_PASSWORD} characters`;
+  }
+  return null;
+}
+
 // Keeps only entries with an id and a title.
 function toTasks(value: unknown): ServerTask[] {
   if (!Array.isArray(value)) throw new Error("Tasks aren't a list.");

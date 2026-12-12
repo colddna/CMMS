@@ -1,5 +1,5 @@
 import { Stack } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -16,6 +16,9 @@ import {
   fetchServerTasks,
   logIn,
   NotLoggedInError,
+  checkSignUp,
+  MIN_PASSWORD,
+  signUp,
   type ServerTask,
 } from "@/lib/serverTasks";
 
@@ -123,9 +126,7 @@ function TaskList({ token, onLoggedOut }: TaskListProps) {
       <View style={styles.centre} accessibilityRole="alert">
         <Text style={styles.errorTitle}>Can&apos;t load tasks</Text>
         <Text style={styles.message}>{errorText}</Text>
-        <Text style={styles.message}>
-          Is the server running on port 4000?
-        </Text>
+        <Text style={styles.message}>Is the server running on port 4000?</Text>
         <OutlineButton label="Reload" onPress={reload} />
       </View>
     );
@@ -163,9 +164,7 @@ function TaskList({ token, onLoggedOut }: TaskListProps) {
 }
 
 function TaskCard({ task }: { task: ServerTask }) {
-  const due = task.dueDate
-    ? new Date(task.dueDate).toLocaleDateString()
-    : null;
+  const due = task.dueDate ? new Date(task.dueDate).toLocaleDateString() : null;
   const details = [`${task.priority} priority`, due && `due ${due}`]
     .filter(Boolean)
     .join(" · ");
@@ -192,38 +191,95 @@ type LoginFormProps = {
   onLoggedIn: (token: string) => void;
 };
 
+// Logs in, or (after "Sign up") creates an account. A new account goes
+// back to the login form with the email filled in, since the server's
+// signup doesn't return a token.
 function LoginForm({ notice, onLoggedIn }: LoginFormProps) {
+  const [isSigningUp, setIsSigningUp] = useState(false);
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // "Account created…", shown on the login form after signing up.
+  const [created, setCreated] = useState<string | null>(null);
+  // Set straight away (state waits for the next render), so pressing
+  // Enter twice quickly can't send two requests.
+  const sendingRef = useRef(false);
+
+  const canSubmit = !isSending && email.trim() !== "" && password !== "";
 
   async function submit() {
-    if (isLoggingIn) return;
+    if (!canSubmit || sendingRef.current) return;
+    if (isSigningUp) {
+      const problem = checkSignUp(name, email, password);
+      if (problem) {
+        setError(problem);
+        return;
+      }
+    }
+    sendingRef.current = true;
     setError(null);
-    setIsLoggingIn(true);
+    setIsSending(true);
     try {
-      onLoggedIn(await logIn(email, password));
+      if (isSigningUp) {
+        await signUp(name, email, password);
+        // On to the login form: keep the email, clear the password.
+        setIsSigningUp(false);
+        setPassword("");
+        setCreated("Account created. Log in with your new password.");
+      } else {
+        onLoggedIn(await logIn(email, password));
+        return; // the form is gone now
+      }
     } catch (err) {
       setError(
         err instanceof Error && err.name !== "AbortError"
           ? err.message
           : "The server took too long to answer.",
       );
-      setIsLoggingIn(false);
     }
+    sendingRef.current = false;
+    setIsSending(false);
   }
+
+  // Switches between Log in and Sign up, keeping what's been typed.
+  function switchMode() {
+    setIsSigningUp(!isSigningUp);
+    setError(null);
+    setCreated(null);
+  }
+
+  let buttonLabel = isSigningUp ? "Sign up" : "Log in";
+  if (isSending) buttonLabel = isSigningUp ? "Signing up…" : "Logging in…";
 
   return (
     <KeyboardAvoidingView
       style={styles.centre}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <Text style={styles.emptyTitle}>Log in to the server</Text>
+      <Text style={styles.emptyTitle}>
+        {isSigningUp ? "Create an account" : "Log in to the server"}
+      </Text>
       <Text style={styles.message}>
-        {notice ?? "Use an account from your first-server project."}
+        {isSigningUp
+          ? "Your tasks will be saved on the server under this account."
+          : (created ??
+            notice ??
+            "Use an account from your first-server project.")}
       </Text>
 
+      {isSigningUp && (
+        <TextInput
+          value={name}
+          onChangeText={setName}
+          placeholder="Name"
+          placeholderTextColor="#6B6B6B"
+          autoComplete="name"
+          accessibilityLabel="Name"
+          style={styles.input}
+        />
+      )}
       <TextInput
         value={email}
         onChangeText={setEmail}
@@ -238,10 +294,14 @@ function LoginForm({ notice, onLoggedIn }: LoginFormProps) {
       <TextInput
         value={password}
         onChangeText={setPassword}
-        placeholder="Password"
+        placeholder={
+          isSigningUp
+            ? `Password (at least ${MIN_PASSWORD} characters)`
+            : "Password"
+        }
         placeholderTextColor="#6B6B6B"
         secureTextEntry
-        autoComplete="current-password"
+        autoComplete={isSigningUp ? "new-password" : "current-password"}
         accessibilityLabel="Password"
         onSubmitEditing={submit}
         style={styles.input}
@@ -254,10 +314,23 @@ function LoginForm({ notice, onLoggedIn }: LoginFormProps) {
       )}
 
       <OutlineButton
-        label={isLoggingIn ? "Logging in…" : "Log in"}
+        label={buttonLabel}
         onPress={submit}
-        disabled={isLoggingIn || !email.trim() || !password}
+        disabled={!canSubmit}
       />
+
+      <Pressable
+        onPress={switchMode}
+        disabled={isSending}
+        accessibilityRole="button"
+        style={({ pressed }) => [styles.switchMode, pressed && styles.pressed]}
+      >
+        <Text style={styles.switchModeText}>
+          {isSigningUp
+            ? "Already have an account? Log in"
+            : "New here? Sign up"}
+        </Text>
+      </Pressable>
     </KeyboardAvoidingView>
   );
 }
@@ -347,6 +420,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: AMBER,
     backgroundColor: "#1E1E1E",
+  },
+  switchMode: {
+    marginTop: 16,
+    padding: 8,
+  },
+  switchModeText: {
+    fontSize: 15,
+    color: AMBER,
+    textDecorationLine: "underline",
   },
   buttonText: {
     fontSize: 16,
