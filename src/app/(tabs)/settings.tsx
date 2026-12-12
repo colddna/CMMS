@@ -12,6 +12,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
 import TimePicker from "@/components/TimePicker";
+import WeatherCard from "@/components/WeatherCard";
 import { deleteAllData } from "@/lib/deleteAll";
 import {
   formatTime,
@@ -174,6 +175,9 @@ export default function SettingsScreen() {
             <Text style={styles.reminderMessage}>{reminderMessage}</Text>
           )}
         </View>
+
+        {/* Weather for a city, from our server's /api/weather. */}
+        <WeatherCard />
 
         <View style={styles.row}>
           <Text style={styles.rowTitle}>{ABOUT.label}</Text>
