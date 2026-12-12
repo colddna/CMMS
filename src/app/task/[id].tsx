@@ -201,7 +201,7 @@ export default function TaskDetailScreen() {
             />
           </View>
 
-          <Text style={styles.hint}>JPEG, PNG, WebP or GIF, up to 5 MB.</Text>
+          <Text style={styles.hint}>PNG, JPEG or WebP, up to 5 MB.</Text>
 
           {uploadError !== null && (
             <Text style={styles.error} accessibilityRole="alert">

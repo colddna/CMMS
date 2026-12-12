@@ -117,7 +117,7 @@ export async function fetchServerTask(id: string): Promise<ServerTask> {
 
 // What the server accepts for a task image (see first-server's
 // middleware/upload.js), so most problems show before uploading.
-const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 // A picked image, as expo-image-picker describes it. On the web, `file`
@@ -135,11 +135,11 @@ export type PickedImage = {
 export function checkImage(image: PickedImage): string | null {
   const type = image.mimeType ?? image.file?.type;
   if (type && !IMAGE_TYPES.includes(type)) {
-    return "Only JPEG, PNG, WebP or GIF images are allowed";
+    return "File type not allowed: only PNG, JPEG or WebP images are accepted";
   }
   const size = image.fileSize ?? image.file?.size;
   if (size !== undefined && size > MAX_IMAGE_BYTES) {
-    return "Image must be 5 MB or smaller";
+    return "File too large: images must be 5 MB or smaller";
   }
   return null;
 }
