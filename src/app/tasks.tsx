@@ -3,15 +3,22 @@ import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
+  Pressable,
   StyleSheet,
+  type AccessibilityActionEvent,
   Text,
   View,
 } from "react-native";
 
 import BackToSettings from "@/components/BackToSettings";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import OutlineButton from "@/components/OutlineButton";
 import { clearToken, describeError, getToken } from "@/lib/api";
-import { fetchServerTasks, type ServerTask } from "@/lib/serverTasks";
+import {
+  deleteServerTask,
+  fetchServerTasks,
+  type ServerTask,
+} from "@/lib/serverTasks";
 
 const AMBER = "#FCBA28";
 const RED = "#F87171";
@@ -89,6 +96,31 @@ function TaskList() {
     router.replace("/login");
   }
 
+  // The task whose "Delete this task?" pop-up is open, or null.
+  const [pendingDelete, setPendingDelete] = useState<ServerTask | null>(null);
+  // The task being deleted on the server right now (shown dimmed).
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  // "Yes" on the pop-up. The card stays until the server says it's
+  // deleted, so a failed delete never makes a task look gone.
+  async function confirmDelete() {
+    const task = pendingDelete;
+    setPendingDelete(null);
+    if (task === null || deletingId !== null) return;
+    setDeleteError(null);
+    setDeletingId(task._id);
+    try {
+      await deleteServerTask(task._id);
+      setTasks((list) => list.filter((t) => t._id !== task._id));
+    } catch (error) {
+      setDeleteError(
+        `Couldn't delete "${task.title}": ${describeError(error)}`,
+      );
+    }
+    setDeletingId(null);
+  }
+
   if (status === "loading") return <Loading />;
 
   if (status === "error") {
@@ -104,30 +136,62 @@ function TaskList() {
   }
 
   return (
-    <FlatList
-      data={tasks}
-      keyExtractor={(item) => item._id}
-      renderItem={({ item }) => <TaskCard task={item} />}
-      ItemSeparatorComponent={CardGap}
-      ListEmptyComponent={
-        <View style={styles.centre}>
-          <Text style={styles.emptyTitle}>No tasks yet</Text>
-          <Text style={styles.message}>
-            Tasks you add on the server will show here.
-          </Text>
-        </View>
-      }
-      ListFooterComponent={
-        <View style={styles.footer}>
-          <OutlineButton label="Reload" onPress={reload} />
-          <OutlineButton label="Log out" onPress={logOut} />
-        </View>
-      }
-      contentContainerStyle={[
-        styles.listContent,
-        tasks.length === 0 && styles.listEmpty,
-      ]}
-    />
+    <>
+      <FlatList
+        data={tasks}
+        keyExtractor={(item) => item._id}
+        renderItem={({ item }) => (
+          <TaskCard
+            task={item}
+            isDeleting={item._id === deletingId}
+            onRequestDelete={() => setPendingDelete(item)}
+          />
+        )}
+        ItemSeparatorComponent={CardGap}
+        ListHeaderComponent={
+          tasks.length > 0 ? (
+            <View style={styles.header}>
+              <Text style={styles.hint}>
+                Tap a task to add a picture. Press and hold to delete it.
+              </Text>
+              {deleteError !== null && (
+                <Text style={styles.deleteError} accessibilityRole="alert">
+                  {deleteError}
+                </Text>
+              )}
+            </View>
+          ) : undefined
+        }
+        ListEmptyComponent={
+          <View style={styles.centre}>
+            <Text style={styles.emptyTitle}>No tasks yet</Text>
+            <Text style={styles.message}>
+              Tasks you add on the server will show here.
+            </Text>
+          </View>
+        }
+        ListFooterComponent={
+          <View style={styles.footer}>
+            <OutlineButton label="Reload" onPress={reload} />
+            <OutlineButton label="Log out" onPress={logOut} />
+          </View>
+        }
+        contentContainerStyle={[
+          styles.listContent,
+          tasks.length === 0 && styles.listEmpty,
+        ]}
+      />
+      {pendingDelete !== null && (
+        <ConfirmDialog
+          title="Delete this task?"
+          message={`"${pendingDelete.title}" will be deleted from the server. This can't be undone.`}
+          confirmLabel="Yes"
+          cancelLabel="No"
+          onConfirm={confirmDelete}
+          onCancel={() => setPendingDelete(null)}
+        />
+      )}
+    </>
   );
 }
 
@@ -144,26 +208,67 @@ function Loading() {
   );
 }
 
-function TaskCard({ task }: { task: ServerTask }) {
+type TaskCardProps = {
+  task: ServerTask;
+  // Being deleted on the server: dimmed, and can't be pressed again.
+  isDeleting: boolean;
+  // Called on a long press; the list asks "Delete this task?" first.
+  onRequestDelete: () => void;
+};
+
+// One task. Tap it to open it (and add a picture); press and hold it
+// to delete it.
+function TaskCard({ task, isDeleting, onRequestDelete }: TaskCardProps) {
   const due = task.dueDate ? new Date(task.dueDate).toLocaleDateString() : null;
-  const details = [`${task.priority} priority`, due && `due ${due}`]
+  const details = [
+    `${task.priority} priority`,
+    due && `due ${due}`,
+    task.imageUrl && "has picture",
+  ]
     .filter(Boolean)
     .join(" · ");
 
+  function open() {
+    router.push({ pathname: "/task/[id]", params: { id: task._id } });
+  }
+
+  // Screen readers can't long-press reliably, so there's a Delete action
+  // (double-tap opens it, like a tap).
+  function handleAccessibilityAction(event: AccessibilityActionEvent) {
+    const action = event.nativeEvent.actionName;
+    if (action === "activate") open();
+    if (action === "delete") onRequestDelete();
+  }
+
   return (
-    <View
-      style={styles.card}
-      accessible
+    <Pressable
+      onPress={open}
+      onLongPress={onRequestDelete}
+      delayLongPress={600}
+      disabled={isDeleting}
+      accessibilityRole="button"
       accessibilityLabel={`${task.title}. ${task.done ? "Done" : "Not done"}. ${details}`}
+      accessibilityHint="Opens the task. Press and hold to delete"
+      accessibilityActions={[
+        { name: "activate", label: "Open" },
+        { name: "delete", label: "Delete" },
+      ]}
+      onAccessibilityAction={handleAccessibilityAction}
+      accessibilityState={{ busy: isDeleting, disabled: isDeleting }}
+      style={({ pressed }) => [
+        styles.card,
+        (pressed || isDeleting) && styles.pressed,
+      ]}
     >
       <View style={styles.cardHeader}>
         <Text style={[styles.taskTitle, task.done && styles.taskDone]}>
           {task.title}
         </Text>
-        {task.done && <Text style={styles.doneBadge}>Done</Text>}
+        {isDeleting && <Text style={styles.deleting}>Deleting…</Text>}
+        {!isDeleting && task.done && <Text style={styles.doneBadge}>Done</Text>}
       </View>
       <Text style={styles.details}>{details}</Text>
-    </View>
+    </Pressable>
   );
 }
 
@@ -240,6 +345,26 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "700",
     color: GREEN,
+  },
+  header: {
+    marginBottom: 12,
+  },
+  hint: {
+    fontSize: 14,
+    color: "#8A8A8A",
+  },
+  deleteError: {
+    marginTop: 8,
+    fontSize: 15,
+    color: RED,
+  },
+  deleting: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#A3A3A3",
+  },
+  pressed: {
+    opacity: 0.6,
   },
   details: {
     marginTop: 4,

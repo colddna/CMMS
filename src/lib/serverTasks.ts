@@ -11,6 +11,8 @@ export type ServerTask = {
   done: boolean;
   priority: "low" | "medium" | "high";
   dueDate?: string;
+  // Where the task's picture can be loaded from, once one is uploaded.
+  imageUrl?: string;
 };
 
 // Logs in and saves the token, so apiFetch sends it from now on.
@@ -85,6 +87,87 @@ function toTasks(value: unknown): ServerTask[] {
       typeof item._id === "string" &&
       typeof item.title === "string",
   );
+}
+
+// Deletes one of the logged-in user's tasks. A 404 means it's already
+// gone (deleted somewhere else), which is what was wanted, so that
+// counts as done. 403 (not yours) and other errors throw the server's
+// message; a 401 sends the app to the login page (see apiFetch).
+export async function deleteServerTask(id: string): Promise<void> {
+  const response = await apiFetch(`/tasks/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+  if (response.ok || response.status === 404) return;
+  throw new Error(await errorMessage(response));
+}
+
+// Keeps a task only if it has an id and a title.
+function toTask(value: unknown): ServerTask {
+  const [task] = toTasks([value]);
+  if (!task) throw new Error("The server sent a task in an unexpected shape.");
+  return task;
+}
+
+// Fetches one of the logged-in user's tasks (GET /tasks/:id).
+export async function fetchServerTask(id: string): Promise<ServerTask> {
+  const response = await apiFetch(`/tasks/${encodeURIComponent(id)}`);
+  if (!response.ok) throw new Error(await errorMessage(response));
+  return toTask(await response.json());
+}
+
+// What the server accepts for a task image (see first-server's
+// middleware/upload.js), so most problems show before uploading.
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
+// A picked image, as expo-image-picker describes it. On the web, `file`
+// is the browser's File from the file input; on a phone there's only a
+// uri, and fetch reads the file from it.
+export type PickedImage = {
+  uri: string;
+  file?: File;
+  fileName?: string | null;
+  mimeType?: string;
+  fileSize?: number;
+};
+
+// The problem with an image, or null if the server should accept it.
+export function checkImage(image: PickedImage): string | null {
+  const type = image.mimeType ?? image.file?.type;
+  if (type && !IMAGE_TYPES.includes(type)) {
+    return "Only JPEG, PNG, WebP or GIF images are allowed";
+  }
+  const size = image.fileSize ?? image.file?.size;
+  if (size !== undefined && size > MAX_IMAGE_BYTES) {
+    return "Image must be 5 MB or smaller";
+  }
+  return null;
+}
+
+// Uploads a task's image (POST /tasks/:id/image, multipart/form-data
+// with the file in the "image" field) and returns the updated task, with
+// its new imageUrl. No Content-Type header is set: fetch sets it itself,
+// with the boundary that separates the form's parts.
+export async function uploadTaskImage(
+  id: string,
+  image: PickedImage,
+): Promise<ServerTask> {
+  const form = new FormData();
+  if (image.file) {
+    form.append("image", image.file);
+  } else {
+    // React Native's FormData takes { uri, name, type } for a file.
+    const type = image.mimeType ?? "image/jpeg";
+    const name = image.fileName ?? `photo.${type.split("/")[1]}`;
+    form.append("image", { uri: image.uri, name, type } as unknown as Blob);
+  }
+
+  const response = await apiFetch(`/tasks/${encodeURIComponent(id)}/image`, {
+    method: "POST",
+    body: form,
+  });
+  if (!response.ok) throw new Error(await errorMessage(response));
+  return toTask(await response.json());
 }
 
 // Fetches the logged-in user's tasks. On a 401, apiFetch has already

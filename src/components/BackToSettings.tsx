@@ -1,22 +1,31 @@
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import { Pressable, StyleSheet, Text } from "react-native";
 
 const AMBER = "#FCBA28";
 
-// Header button for the Server tasks and Log in screens. dismissTo goes
-// back to Settings when it's underneath, and opens it otherwise (after a
-// page refresh, or a redirect to the login page), so it always works.
-export default function BackToSettings() {
+type BackToSettingsProps = {
+  // Where to go back to, and what the button says. Settings by default.
+  href?: Href;
+  label?: string;
+};
+
+// Header back button. dismissTo goes back to the screen when it's
+// underneath, and opens it otherwise (after a page refresh, or a
+// redirect to the login page), so it always works.
+export default function BackToSettings({
+  href = "/settings",
+  label = "Settings",
+}: BackToSettingsProps) {
   return (
     <Pressable
-      onPress={() => router.dismissTo("/settings")}
+      onPress={() => router.dismissTo(href)}
       accessibilityRole="button"
-      accessibilityLabel="Back to Settings"
+      accessibilityLabel={`Back to ${label}`}
       hitSlop={12}
       style={({ pressed }) => [styles.button, pressed && styles.pressed]}
     >
       <Text style={styles.chevron}>‹</Text>
-      <Text style={styles.label}>Settings</Text>
+      <Text style={styles.label}>{label}</Text>
     </Pressable>
   );
 }
