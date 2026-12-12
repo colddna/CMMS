@@ -117,6 +117,17 @@ export default function SettingsScreen() {
           <Text style={styles.chevron}>›</Text>
         </Pressable>
 
+        {/* Opens the Server tasks screen (tasks from first-server's API). */}
+        <Pressable
+          onPress={() => router.push("/tasks")}
+          accessibilityRole="button"
+          accessibilityLabel="Server tasks"
+          style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+        >
+          <Text style={styles.rowTitle}>Server tasks</Text>
+          <Text style={styles.chevron}>›</Text>
+        </Pressable>
+
         {/* Reminders: "Off"/"On", then a switch that's green when on.
             Underneath, the time each reminder goes off; tap to change. */}
         <View>
